@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>useas - Best Courses For You | Free Learning Platform</title>
+    <meta name="description" content="Discover top video courses, master web development, programming, and design with interactive video player and progress tracking.">
+    <link rel="stylesheet" href="styles.css">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- EmailJS SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+</head>
+<body>
+
+    <!-- Ambient Glow Orbs -->
+    <div class="ambient-orb-1"></div>
+    <div class="ambient-orb-2"></div>
+
+    <!-- Header / Navigation -->
+    <header class="navbar" id="mainNavbar">
+        <div class="nav-container">
+            <a href="index.html" class="brand" title="useas - Best Courses For You">
+                <div class="brand-logo">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <div class="brand-text-group">
+                    <div class="brand-text">useas</div>
+                    <div class="brand-subtext">BEST COURSES FOR YOU</div>
+                </div>
+            </a>
+
+            <!-- Center Navigation Links -->
+            <nav class="nav-menu">
+                <a href="#mainNavbar" id="navExploreCourses" class="nav-link active">
+                    <i class="fa-solid fa-compass"></i>
+                    <span>Explore Courses</span>
+                </a>
+                <a href="#topCoursesSection" id="navTopCourses" class="nav-link">
+                    <i class="fa-solid fa-fire-flame-curved"></i>
+                    <span>Top Courses</span>
+                </a>
+            </nav>
+
+            <div class="nav-actions">
+                <button id="authOpenBtn" class="btn btn-primary btn-sm nav-cta-btn" type="button">
+                    <i class="fa-solid fa-right-to-bracket"></i>
+                    <span>Student Login / Signup</span>
+                </button>
+                <div id="userHeaderProfile" class="user-profile-wrap" style="display: none;">
+                    <button id="profileAvatarBtn" class="profile-avatar-btn" title="View Profile" type="button" aria-expanded="false">
+                        <span id="navAvatarLetter" class="avatar-letter">S</span>
+                    </button>
+
+                    <!-- Profile Dropdown Card -->
+                    <div id="profileDropdown" class="profile-dropdown">
+                        <div class="profile-dropdown-header">
+                            <div class="profile-dropdown-avatar">
+                                <span id="dropdownAvatarLetter" class="avatar-letter">S</span>
+                            </div>
+                            <div class="profile-dropdown-info">
+                                <h4 id="dropdownStudentName" class="profile-dropdown-name">Student Name</h4>
+                                <p id="dropdownStudentEmail" class="profile-dropdown-email">student@example.com</p>
+                                <span id="dropdownSucBadge" class="suc-pill">SUC10045</span>
+                            </div>
+                        </div>
+                        <div class="profile-dropdown-divider"></div>
+                        <div class="profile-dropdown-actions">
+                            <button id="dropdownSyncGoogleBtn" class="btn dropdown-action-btn" type="button" style="display: none; color: #1d4ed8;">
+                                <i class="fa-brands fa-google"></i> Sync Progress with Google
+                            </button>
+                            <button id="openChangePasswordBtn" class="btn dropdown-action-btn" type="button">
+                                <i class="fa-solid fa-key"></i> Change Password
+                            </button>
+                            <button id="logoutBtn" class="btn btn-danger dropdown-logout-btn" type="button">
+                                <i class="fa-solid fa-right-from-bracket"></i> Log Out
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="container">
+        <!-- Hero Showcase -->
+        <section class="hero-showcase">
+            <div class="hero-header-row">
+                <div class="hero-copy">
+                    <div class="hero-kicker">Interactive Video Learning Studio</div>
+                    <h1 class="hero-title">Master New Skills With <span>Best Courses For You</span></h1>
+                    <p class="hero-subtitle">
+                        Learn through focused video lessons, timed study notes, and verified exams built to track every second of progress.
+                    </p>
+                </div>
+                <div class="hero-cta-row">
+                    <a href="#topCoursesSection" id="heroBrowseBtn" class="btn btn-primary hero-primary-btn">
+                        <span>Browse All Courses</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+            <div class="hero-carousel-panel" aria-label="Top Courses Scrolling Showcase">
+                <div class="hero-carousel-head">
+                    <span class="hero-carousel-label"><i class="fa-solid fa-fire"></i> Top Courses</span>
+                    <span class="hero-carousel-hint">Hover to pause · Click to open</span>
+                </div>
+                <div class="hero-carousel-viewport">
+                    <div id="heroCoursesTrack" class="hero-carousel-track">
+                        <!-- Dynamically populated by app.js -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Search & Category Filter Controls -->
+        <section id="catalogControls" class="filter-bar">
+            <div class="search-box">
+                <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                <input type="text" id="searchInput" placeholder="Search courses or topics...">
+            </div>
+            <div id="categoryContainer" class="category-tags" aria-label="Course Categories"></div>
+        </section>
+
+        <!-- Course Cards Grid -->
+        <section id="topCoursesSection" class="courses-section">
+            <div class="section-heading-row">
+                <h2 class="section-heading">Top Courses</h2>
+                <span id="coursesCountLabel" class="section-count-text">0 courses</span>
+            </div>
+            <div id="coursesGrid" class="courses-grid">
+                <!-- Dynamically populated by app.js -->
+            </div>
+        </section>
+    </main>
+
+    <!-- Video Player Modal Overlay -->
+    <div id="playerModal" class="modal-overlay">
+        <div class="player-modal">
+            <!-- Left Side: YouTube Embed & Lesson Controls -->
+            <div class="player-main">
+                <div class="player-header">
+                    <div id="modalCourseTitle" class="player-course-title">Course Title</div>
+                    <button id="closeModalBtn" class="close-modal-btn" title="Close Player">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <!-- Video Player Container with PiP Floating Support -->
+                <div id="videoContainer" class="video-container-wrapper">
+                    <!-- Picture-in-Picture Mini-Player Header -->
+                    <div id="pipTitleBar" class="pip-title-bar" style="display: none;">
+                        <span><i class="fa-solid fa-tv"></i> Picture-in-Picture Mini-Player</span>
+                        <button id="exitPipBtn" class="pip-close-btn" title="Exit Mini-Player">✕</button>
+                    </div>
+
+                    <!-- Video Wrapper -->
+                    <div class="video-wrapper" id="videoWrapper">
+                        <div id="youtubeIframe"></div>
+                        <video id="nativeCourseVideo" class="native-course-video" playsinline preload="metadata" style="display: none;"></video>
+
+                        <!-- Clean Dark Mask hiding video during load, pause, end, or silent ad-block -->
+                        <div id="videoPausedMask" class="video-paused-mask instant" style="display: flex;">
+                            <div id="videoMaskCaption" class="video-mask-caption">
+                                <i class="fa-solid fa-play"></i>
+                                <span>Click Play to Start Lesson</span>
+                            </div>
+                        </div>
+
+                        <!-- Big Center Play/Pause Overlay Button -->
+                        <div id="bigCenterPlayBtn" class="big-center-play-btn" title="Click to Play / Pause Video">
+                            <i id="bigCenterPlayIcon" class="fa-solid fa-play"></i>
+                        </div>
+
+                        <!-- Embed Restricted Video Fallback Card -->
+                        <div id="restrictedFallbackCard" class="restricted-fallback-card" style="display: none;">
+                            <div class="restricted-icon-wrap">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                            </div>
+                            <div class="restricted-text">
+                                <h3 class="restricted-title">Video Embedding Restricted by Owner</h3>
+                                <p class="restricted-desc">This course video cannot play inside embedded frames due to owner settings.</p>
+                            </div>
+                            <div class="restricted-actions">
+                                <a id="watchOnYtBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">
+                                    <span>Open External Player</span>
+                                    <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- Proctoring / Background Block Overlay -->
+                        <div id="proctorGateOverlay" class="proctor-gate-overlay" style="display: none;">
+                            <div id="proctorGateIcon" class="proctor-gate-icon">
+                                <i class="fa-solid fa-ban"></i>
+                            </div>
+                            <h3 id="proctorGateTitle" class="proctor-gate-title">Playback Paused</h3>
+                            <p id="proctorGateDesc" class="proctor-gate-desc">
+                                Switching tabs or opening background apps pauses the video. Stay on this window to continue watching.
+                            </p>
+                            <div class="proctor-gate-actions">
+                                <button id="proctorGateActionBtn" type="button" class="btn btn-primary btn-sm">
+                                    <i class="fa-solid fa-play"></i> Resume Video
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Click Overlay for Code Play/Pause Control & External Link Protection -->
+                        <div id="videoClickOverlay" class="video-click-overlay" title="Click to Play / Pause (Double-click for Fullscreen)">
+                            <div id="playPauseIconWrap" class="play-pause-icon-wrap">
+                                <i id="playPauseIcon" class="fa-solid fa-play"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Custom Video Controls Bar -->
+                    <div id="customVideoControlsBar" class="custom-video-controls-bar">
+                        <!-- Scrub / Progress Bar -->
+                        <div id="customScrubContainer" class="custom-scrub-container">
+                            <input type="range" id="customScrubSlider" min="0" max="100" value="0" step="0.1" class="custom-scrub-slider" title="Rewind only — forward skipping is blocked">
+                            <div id="customScrubWatched" class="custom-scrub-watched"></div>
+                            <div id="customScrubFill" class="custom-scrub-fill"></div>
+                        </div>
+
+                        <!-- Controls Row -->
+                        <div class="controls-row">
+                            <!-- Left Group -->
+                            <div class="controls-left-group">
+                                <button id="customPlayPauseBtn" class="ctrl-btn" title="Play / Pause">
+                                    <i id="customPlayIcon" class="fa-solid fa-play"></i>
+                                </button>
+
+                                <div class="volume-group">
+                                    <button id="customMuteBtn" class="ctrl-btn" title="Mute / Unmute">
+                                        <i id="customMuteIcon" class="fa-solid fa-volume-high"></i>
+                                    </button>
+                                    <input type="range" id="customVolumeSlider" min="0" max="1" step="0.05" value="1" class="volume-slider">
+                                </div>
+
+                                <button id="customRewind10Btn" class="ctrl-btn-text" title="Rewind 10 Seconds">
+                                    <i class="fa-solid fa-rotate-left"></i> 10s
+                                </button>
+
+                                <span id="customTimeDisplay" class="custom-time-display">0:00 / 0:00</span>
+                                <span id="customRemainingDisplay" class="custom-remaining-display" title="Remaining video time">0:00 left</span>
+                            </div>
+
+                            <!-- Right Group: Notes & Fullscreen -->
+                            <div class="controls-right-group">
+                                <button id="toggleNotesBtn" type="button" class="ctrl-btn-text notes-ctrl-btn" title="Write Lesson Notes">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                    <span>Notes</span>
+                                </button>
+
+                                <button id="fullscreenBtn" type="button" class="ctrl-btn-text fullscreen-ctrl-btn" title="Toggle Fullscreen (F)">
+                                    <i id="fullscreenIcon" class="fa-solid fa-expand"></i>
+                                    <span id="fullscreenLabel">Fullscreen</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PiP Placeholder Container inside Modal when PiP is active -->
+                <div id="pipPlaceholderCard" class="pip-placeholder-card" style="display: none;">
+                    <div class="pip-placeholder-icon">
+                        <i class="fa-solid fa-clone"></i>
+                    </div>
+                    <h3 class="pip-placeholder-title">Playing in Picture-in-Picture</h3>
+                    <p class="pip-placeholder-desc">Video is running in a floating mini-player</p>
+                    <button id="pipReturnBtn" class="btn-pip-return">
+                        <span>Return to video</span>
+                        <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
+                    </button>
+                </div>
+
+                <!-- Text Article View Container -->
+                <div id="textArticleView" class="article-reader-container" style="display: none; background: #fff; padding: 2rem; border-radius: var(--radius-md); border: 1px solid var(--border-color); max-height: 440px; overflow-y: auto;">
+                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; color: var(--accent-green);">
+                        <i class="fa-solid fa-file-lines" style="font-size: 1.25rem;"></i>
+                        <span style="font-weight: 700; font-size: 0.9rem;">Reading Lesson Step</span>
+                    </div>
+                    <h2 id="articleTitle" style="font-size: 1.4rem; margin-bottom: 1rem; color: var(--text-main);">Article Title</h2>
+                    <div id="articleBody" style="font-size: 0.95rem; line-height: 1.7; color: var(--text-muted); white-space: pre-line; margin-bottom: 1.5rem;">
+                        Article content body...
+                    </div>
+                    <div style="display: flex; justify-content: flex-end;">
+                        <button id="completeArticleBtn" class="btn btn-success">
+                            <i class="fa-solid fa-circle-check"></i> Complete Reading & Continue
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Test / Exam Overview View Container -->
+                <div id="testOverviewView" class="test-overview-container" style="display: none; background: linear-gradient(135deg, rgba(99,102,241,0.06), rgba(168,85,247,0.06)); padding: 2rem; border-radius: var(--radius-md); border: 1px solid rgba(99,102,241,0.2); text-align: center;">
+                    <div style="width: 56px; height: 56px; background: rgba(168,85,247,0.15); color: var(--secondary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin: 0 auto 1rem auto;">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </div>
+                    <h2 id="testOverviewTitle" style="font-size: 1.4rem; margin-bottom: 0.5rem; color: var(--text-main);">Proctored Online Examination</h2>
+                    <p id="testOverviewDesc" style="color: var(--text-muted); font-size: 0.9rem; max-width: 520px; margin: 0 auto 1.25rem auto;">
+                        This step requires taking a proctored examination. You must complete this test with a passing mark of 60% or higher.
+                    </p>
+
+                    <!-- Exam Config & Compiler Badges -->
+                    <div id="testExamMetaBadges" style="display: flex; justify-content: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 1rem;"></div>
+
+                    <!-- Anti-Cheating Badges -->
+                    <div style="display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1.5rem;">
+                        <span class="badge-category" style="position: static; background: rgba(16,185,129,0.12); color: var(--accent-green);">
+                            <i class="fa-solid fa-camera"></i> Live Camera Active
+                        </span>
+                        <span class="badge-category" style="position: static; background: rgba(2,132,199,0.12); color: var(--accent-cyan);">
+                            <i class="fa-solid fa-microphone"></i> Microphone Active
+                        </span>
+                        <span class="badge-category" style="position: static; background: rgba(239,68,68,0.12); color: var(--accent-red);">
+                            <i class="fa-solid fa-ban"></i> No Tab Switch / Anti-Cheat
+                        </span>
+                    </div>
+
+                    <!-- Exam Status Box -->
+                    <div id="examStatusBox" style="margin-bottom: 1.5rem;"></div>
+
+                    <button id="openExamPrecheckBtn" class="btn btn-primary btn-lg" style="padding: 0.85rem 2rem; font-size: 1rem; border-radius: var(--radius-full);">
+                        <i class="fa-solid fa-circle-play"></i> Start Proctored Exam
+                    </button>
+                </div>
+
+                <!-- Controls & Info -->
+                <div class="player-controls-panel">
+                    <div class="lesson-info-box">
+                        <div>
+                            <h2 id="modalLessonTitle" class="lesson-current-title">Lesson Title</h2>
+                            <p id="modalLessonDesc" style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.25rem;">Lesson description...</p>
+                        </div>
+                        <div class="lesson-info-actions">
+                            <button id="inlineOpenNotesBtn" type="button" class="btn btn-secondary btn-sm proctor-mini-btn" title="Jump to Lesson Notes">
+                                <i class="fa-solid fa-pen-to-square"></i> Write Notes
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- My Lesson Notes Card -->
+                    <div id="lessonNotesCard" class="lesson-notes-card">
+                        <div class="lesson-notes-header">
+                            <div class="lesson-notes-title-wrap">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                                <span>My Lesson Notes</span>
+                                <span id="notesSaveStatus" class="notes-save-status">Saved</span>
+                            </div>
+                            <div class="lesson-notes-actions">
+                                <button id="insertNoteTimestampBtn" type="button" class="btn btn-secondary btn-sm proctor-mini-btn" title="Insert current video timestamp">
+                                    <i class="fa-regular fa-clock"></i> + Time
+                                </button>
+                                <button id="saveLessonNotesBtn" type="button" class="btn btn-primary btn-sm proctor-mini-btn">
+                                    <i class="fa-solid fa-floppy-disk"></i> Save
+                                </button>
+                                <button id="downloadLessonNotesBtn" type="button" class="btn btn-secondary btn-sm proctor-mini-btn" title="Download notes as text file">
+                                    <i class="fa-solid fa-download"></i> .txt
+                                </button>
+                            </div>
+                        </div>
+                        <textarea id="lessonNotesInput" class="lesson-notes-textarea" rows="3" placeholder="Write your study notes here while watching the video..."></textarea>
+                    </div>
+
+                    <!-- Watch Time Analysis Panel -->
+                    <div id="videoProctorPanel" class="video-proctor-panel">
+                        <div class="proctor-analysis-grid">
+                            <div class="analysis-stat">
+                                <span class="analysis-label">Total Time</span>
+                                <strong id="analysisTotalTime" class="analysis-val">0:00 (0s)</strong>
+                            </div>
+                            <div class="analysis-stat">
+                                <span class="analysis-label">Listened</span>
+                                <strong id="analysisWatchedTime" class="analysis-val">0:00 · 0s (0%)</strong>
+                            </div>
+                            <div class="analysis-stat">
+                                <span class="analysis-label">Remaining</span>
+                                <strong id="analysisRemainingTime" class="analysis-val">0:00 (0s)</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Course Completion Progress Sub-panel -->
+                    <div class="progress-section" style="background: rgba(99, 102, 241, 0.05); border: 1px solid rgba(99, 102, 241, 0.12); padding: 1rem; border-radius: var(--radius-md);">
+                        <div class="progress-header">
+                            <span><i class="fa-solid fa-chart-line"></i> Overall Course Completion</span>
+                            <span id="modalProgressPct" class="progress-pct">0%</span>
+                        </div>
+                        <div class="progress-bar-bg" style="height: 10px; margin-top: 0.4rem;">
+                            <div id="modalProgressBarFill" class="progress-bar-fill" style="width: 0%;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Navigation Next/Prev buttons -->
+                    <div class="nav-lessons-bar">
+                        <button id="prevLessonBtn" class="btn btn-secondary btn-sm">
+                            <i class="fa-solid fa-arrow-left"></i> Previous Video
+                        </button>
+                        <span id="modalLessonCounter" style="font-size: 0.85rem; color: var(--text-dim);">Lesson 1 of 4</span>
+                        <button id="nextLessonBtn" class="btn btn-primary btn-sm">
+                            Next Video <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Side: Lessons Playlist Drawer -->
+            <div class="player-sidebar">
+                <div class="sidebar-head">
+                    <div class="sidebar-title">Course Content</div>
+                    <div id="sidebarProgressCount" style="font-size: 0.8rem; color: var(--text-muted);">0 / 0 Lessons Completed</div>
+                </div>
+                <ul id="lessonsList" class="lessons-list">
+                    <!-- Lessons items rendered dynamically -->
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Student Authentication Modal (Login / Sign Up) -->
+    <div id="authModal" class="modal-overlay">
+        <div class="auth-card">
+            <button id="closeAuthBtn" class="close-modal-btn auth-close-btn" title="Close">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="auth-header">
+                <div class="brand-logo" style="width: 48px; height: 48px; font-size: 1.3rem; margin: 0 auto 0.75rem auto;">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <h2 id="authModalTitle" class="auth-title">Student Portal Login</h2>
+                <p class="auth-subtitle">Access your courses and track your live progress.</p>
+            </div>
+
+            <!-- Tab Switcher -->
+            <div class="auth-tabs">
+                <button id="tabLoginBtn" class="auth-tab-btn active" type="button">Log In</button>
+                <button id="tabSignupBtn" class="auth-tab-btn" type="button">Create Account</button>
+            </div>
+
+            <!-- Form Error Message Box -->
+            <div id="authErrorBox" class="auth-error-box" style="display: none;"></div>
+
+            <!-- Log In Form -->
+            <form id="loginForm" class="auth-form">
+                <div class="form-group">
+                    <label id="loginIdLabel" class="form-label" for="loginIdInput"><i class="fa-solid fa-user"></i> Email or Student Name</label>
+                    <input type="text" id="loginIdInput" class="form-input" placeholder="Enter Email or Student Name" required>
+                </div>
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <label class="form-label" for="loginPasswordInput"><i class="fa-solid fa-lock"></i> Account Password</label>
+                        <button type="button" id="openLoginChangePwBtn" class="inline-text-link-btn">Change Password?</button>
+                    </div>
+                    <input type="password" id="loginPasswordInput" class="form-input" placeholder="Enter your password" required>
+                </div>
+                <button type="submit" id="loginSubmitBtn" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">
+                    <i class="fa-solid fa-right-to-bracket"></i> Log In to Portal
+                </button>
+
+                <div class="auth-divider" style="margin-top: 0.45rem;">
+                    <span>OR SYNC ACROSS DEVICES</span>
+                </div>
+
+                <button type="button" id="googleStudentLoginBtn" class="btn btn-secondary google-student-auth-btn" style="width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; background: #ffffff; border: 1px solid #cbd5e1; color: #0f172a; font-weight: 700;">
+                    <i class="fa-brands fa-google" style="color: #4285F4;"></i>
+                    <span>Continue with Google</span>
+                </button>
+
+                <div class="abhyas-auth-option-wrap" style="display: none; flex-direction: column; gap: 1.15rem;">
+                    <div class="auth-divider">
+                        <span>OR CONTINUE WITH</span>
+                    </div>
+
+                    <button type="button" class="btn-abhyas-option abhyasTriggerBtn">
+                        <img src="abhyas-logo.png" alt="Abhyas" class="abhyas-btn-logo">
+                        <span>Login with Abhyas SUC</span>
+                    </button>
+                </div>
+            </form>
+
+            <!-- Sign Up Form (hidden by default) -->
+            <form id="signupForm" class="auth-form" style="display: none;">
+                <div class="form-group">
+                    <label class="form-label"><i class="fa-solid fa-user"></i> Student Full Name</label>
+                    <input type="text" id="signupNameInput" class="form-input" placeholder="e.g. John Doe" required>
+                </div>
+                <div id="signupSucGroup" class="form-group" style="display: none;">
+                    <label class="form-label" for="signupSucInput"><i class="fa-solid fa-id-card"></i> Student SUC Code</label>
+                    <input type="text" id="signupSucInput" class="form-input" placeholder="e.g. SUC10045">
+                </div>
+                <div class="form-group">
+                    <label class="form-label"><i class="fa-solid fa-envelope"></i> Student Email</label>
+                    <input type="email" id="signupEmailInput" class="form-input" placeholder="student@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label"><i class="fa-solid fa-lock"></i> Set Password</label>
+                    <input type="password" id="signupPasswordInput" class="form-input" placeholder="Create password" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label"><i class="fa-solid fa-shield-halved"></i> Confirm Password</label>
+                    <input type="password" id="signupConfirmPasswordInput" class="form-input" placeholder="Re-enter password to check" required>
+                </div>
+                <button type="submit" id="signupSubmitBtn" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">
+                    <i class="fa-solid fa-user-plus"></i> Create Account & Login
+                </button>
+
+                <div class="auth-divider" style="margin-top: 0.45rem;">
+                    <span>OR SYNC ACROSS DEVICES</span>
+                </div>
+
+                <button type="button" id="googleStudentSignupBtn" class="btn btn-secondary google-student-auth-btn" style="width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; background: #ffffff; border: 1px solid #cbd5e1; color: #0f172a; font-weight: 700;">
+                    <i class="fa-brands fa-google" style="color: #4285F4;"></i>
+                    <span>Continue with Google</span>
+                </button>
+
+                <div class="abhyas-auth-option-wrap" style="display: none; flex-direction: column; gap: 1.15rem;">
+                    <div class="auth-divider">
+                        <span>OR SIGN UP WITH</span>
+                    </div>
+
+                    <button type="button" class="btn-abhyas-option abhyasTriggerBtn">
+                        <img src="abhyas-logo.png" alt="Abhyas" class="abhyas-btn-logo">
+                        <span>Sign Up with Abhyas SUC</span>
+                    </button>
+                </div>
+            </form>
+
+            <!-- Abhyas Flow Container (10-digit SUC lookup showing Name, SUC Code, Email ID, Group) -->
+            <div id="abhyasFormContainer" class="auth-form" style="display: none;">
+                <div class="abhyas-header-card">
+                    <img src="abhyas-logo.png" alt="Abhyas Portal" class="abhyas-card-logo">
+                    <span class="abhyas-tagline">Student Verification Portal</span>
+                </div>
+
+                <!-- 10-Digit SUC Input -->
+                <form id="abhyasSucForm" style="display: flex; flex-direction: column; gap: 1rem;">
+                    <div class="form-group">
+                        <label class="form-label"><i class="fa-solid fa-hashtag"></i> 10-Digit Abhyas SUC Code</label>
+                        <input type="text" id="abhyasSucInput" class="form-input abhyas-suc-input" 
+                               placeholder="Enter 10-digit number (e.g. 2546640496)" 
+                               inputmode="numeric"
+                               required>
+                        <span class="input-help-text">Enter your 10-digit Abhyas SUC number (last 10 digits used) to fetch your details.</span>
+                    </div>
+
+                    <button type="submit" id="abhyasSucSubmitBtn" class="btn btn-abhyas-primary">
+                        <i class="fa-solid fa-magnifying-glass"></i> Fetch Student Details
+                    </button>
+                </form>
+
+                <!-- Fetched 4 Student Details Card (Name, SUC Code, Email ID, Group) -->
+                <div id="abhyasDetailsCard" class="abhyas-details-card" style="display: none;">
+                    <div class="abhyas-details-header">
+                        <i class="fa-solid fa-circle-check" style="color: #10b981;"></i>
+                        <span>Verified Student Details</span>
+                    </div>
+                    <div class="abhyas-detail-row">
+                        <span class="detail-label">Name</span>
+                        <strong id="abhyasStudentName" class="detail-value">-</strong>
+                    </div>
+                    <div class="abhyas-detail-row">
+                        <span class="detail-label">SUC Code</span>
+                        <strong id="abhyasStudentSuc" class="detail-value-highlight">-</strong>
+                    </div>
+                    <div class="abhyas-detail-row">
+                        <span class="detail-label">Email ID</span>
+                        <strong id="abhyasStudentEmail" class="detail-value">-</strong>
+                    </div>
+                    <div class="abhyas-detail-row">
+                        <span class="detail-label">Group</span>
+                        <strong id="abhyasStudentGroup" class="detail-value">-</strong>
+                    </div>
+
+                    <div class="abhyas-actions-row">
+                        <button type="button" id="abhyasBackBtn" class="btn btn-secondary" style="flex: 1;">
+                            <i class="fa-solid fa-arrow-left"></i> Change
+                        </button>
+                        <button type="button" id="abhyasConfirmLoginBtn" class="btn btn-abhyas-primary" style="flex: 2; margin-top: 0;">
+                            <i class="fa-solid fa-right-to-bracket"></i> Confirm &amp; Access Courses
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="auth-footer">
+                <span id="authSwitchPrompt">Don't have an account? <a href="#" id="authSwitchLink" style="color: var(--primary-dark); font-weight: 700;">Sign Up here</a></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Change Password Modal -->
+    <div id="changePasswordModal" class="modal-overlay">
+        <div class="auth-card" style="max-width: 440px;">
+            <button id="closeChangePasswordBtn" class="close-modal-btn auth-close-btn" title="Close" type="button">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="auth-header">
+                <div class="brand-logo" style="width: 48px; height: 48px; font-size: 1.25rem; margin: 0 auto 0.75rem auto;">
+                    <i class="fa-solid fa-key"></i>
+                </div>
+                <h2 class="auth-title">Change Password</h2>
+                <p id="cpAccountSubtitle" class="auth-subtitle">Update your student account password securely.</p>
+            </div>
+
+            <div id="cpErrorBox" class="auth-error-box" style="display: none;"></div>
+
+            <form id="changePasswordForm" class="auth-form">
+                <div id="cpIdentifierGroup" class="form-group" style="display: none;">
+                    <label class="form-label" for="cpIdentifierInput"><i class="fa-solid fa-user"></i> Email, Name or SUC Code</label>
+                    <input type="text" id="cpIdentifierInput" class="form-input" placeholder="Enter Email, Name or SUC Code">
+                </div>
+
+                <div id="cpCurrentPasswordGroup" class="form-group">
+                    <label class="form-label" for="cpCurrentPasswordInput"><i class="fa-solid fa-lock"></i> Current Password</label>
+                    <div class="password-input-wrap">
+                        <input type="password" id="cpCurrentPasswordInput" class="form-input" placeholder="Enter current password">
+                        <button type="button" class="toggle-pw-vis-btn" data-target="cpCurrentPasswordInput" aria-label="Toggle password visibility">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="cpNewPasswordInput"><i class="fa-solid fa-shield-halved"></i> New Password</label>
+                    <div class="password-input-wrap">
+                        <input type="password" id="cpNewPasswordInput" class="form-input" placeholder="Minimum 4 characters" minlength="4" required>
+                        <button type="button" class="toggle-pw-vis-btn" data-target="cpNewPasswordInput" aria-label="Toggle password visibility">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="cpConfirmPasswordInput"><i class="fa-solid fa-circle-check"></i> Confirm New Password</label>
+                    <div class="password-input-wrap">
+                        <input type="password" id="cpConfirmPasswordInput" class="form-input" placeholder="Re-enter new password" minlength="4" required>
+                        <button type="button" class="toggle-pw-vis-btn" data-target="cpConfirmPasswordInput" aria-label="Toggle password visibility">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 0.65rem; margin-top: 0.4rem;">
+                    <button type="button" id="cancelChangePasswordBtn" class="btn btn-secondary" style="flex: 1;">Cancel</button>
+                    <button type="submit" id="saveChangePasswordBtn" class="btn btn-primary" style="flex: 2;">
+                        <i class="fa-solid fa-floppy-disk"></i> Update Password
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Course Locked Modal Overlay -->
+    <div id="lockedModal" class="modal-overlay">
+        <div class="auth-card" style="text-align: center; max-width: 420px; padding: 2.5rem 2rem; position: relative;">
+            <button id="closeLockedBtn" class="close-modal-btn auth-close-btn" title="Close">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div id="lockedLottieWrap" style="width: 180px; height: 180px; margin: 0 auto;"></div>
+            <h2 style="font-size: 1.6rem; font-weight: 800; color: var(--text-main); margin-top: 1rem; margin-bottom: 0.5rem;">
+                Course Locked
+            </h2>
+            <p id="lockedModalSubtitle" style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.5; margin-bottom: 1.5rem;">
+                Please log in to access this course and watch video lessons.
+            </p>
+            <button id="lockedLoginBtn" class="btn btn-primary" style="width: 100%; font-size: 1rem; padding: 0.85rem 1.25rem;">
+                <i class="fa-solid fa-right-to-bracket"></i> Log In to Access Course
+            </button>
+        </div>
+    </div>
+
+    <!-- Course Registration Modal -->
+    <div id="courseRegisterModal" class="modal-overlay">
+        <div class="auth-card" style="max-width: 480px; padding: 2.2rem 2rem; position: relative;">
+            <button id="closeRegisterBtn" class="close-modal-btn auth-close-btn" title="Close">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="auth-header">
+                <div class="brand-logo" style="width: 46px; height: 46px; font-size: 1.25rem; margin: 0 auto 0.6rem auto; background: linear-gradient(135deg, #10b981 0%, #3b82f6 100%);">
+                    <i class="fa-solid fa-user-pen"></i>
+                </div>
+                <h2 class="auth-title" style="font-size: 1.5rem;">Course Registration</h2>
+                <p id="regCourseTitleSubtitle" class="auth-subtitle" style="font-weight: 700; color: var(--primary-dark);">Confirm details to join this course</p>
+            </div>
+
+            <form id="courseRegisterForm" class="auth-form" style="margin-top: 1rem;">
+                <input type="hidden" id="regCourseIdInput">
+                
+                <div class="form-group">
+                    <label class="form-label"><i class="fa-solid fa-user"></i> Student Full Name</label>
+                    <input type="text" id="regFullNameInput" class="form-input" placeholder="e.g. John Doe" required>
+                </div>
+                
+                <div id="regSucCodeGroup" class="form-group" style="display: none;">
+                    <label class="form-label" for="regSucCodeInput"><i class="fa-solid fa-id-card"></i> SUC Code</label>
+                    <input type="text" id="regSucCodeInput" class="form-input" placeholder="e.g. SUC10045">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label"><i class="fa-solid fa-building-columns"></i> Name of College</label>
+                    <input type="text" id="regCollegeNameInput" class="form-input" placeholder="e.g. Engineering & Tech College" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label"><i class="fa-solid fa-envelope"></i> Email Address</label>
+                    <input type="email" id="regEmailInput" class="form-input" placeholder="student@example.com" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label"><i class="fa-solid fa-graduation-cap"></i> Present Study / Year / Branch</label>
+                    <input type="text" id="regPresentStudyInput" class="form-input" placeholder="e.g. B.Tech CSE 3rd Year / Degree 2nd Year" required>
+                </div>
+
+                <button type="submit" id="regSubmitBtn" class="btn btn-primary" style="width: 100%; margin-top: 0.75rem; padding: 0.85rem;">
+                    <i class="fa-solid fa-circle-check"></i> Register & Access Course
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Proctored Exam Pre-Check Modal -->
+    <div id="preExamModal" class="modal-overlay">
+        <div class="auth-card" style="max-width: 640px; padding: 2rem; border-radius: var(--radius-lg);">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
+                <h3 style="font-size: 1.3rem; color: var(--primary-dark); font-family: var(--font-heading); display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="fa-solid fa-shield-halved"></i> Exam Security & Camera Check
+                </h3>
+                <button id="closePreExamModalBtn" class="close-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div style="background: rgba(239, 68, 68, 0.05); border: 1px solid rgba(239, 68, 68, 0.2); padding: 1rem; border-radius: var(--radius-sm); margin-bottom: 1.25rem;">
+                <strong style="color: var(--accent-red); font-size: 0.9rem; display: block; margin-bottom: 0.4rem;">
+                    <i class="fa-solid fa-triangle-exclamation"></i> Mandatory Anti-Cheating Guidelines:
+                </strong>
+                <ul style="font-size: 0.85rem; color: var(--text-main); margin-left: 1.2rem; display: flex; flex-direction: column; gap: 0.3rem;">
+                    <li><strong>No Cheating Allowed:</strong> Your face and audio will be monitored live.</li>
+                    <li><strong>Camera & Mic Must Be ON:</strong> Web camera stream displays on the exam window.</li>
+                    <li><strong>No Tab Switching:</strong> Leaving or blurring the exam window generates cheating violations.</li>
+                    <li><strong>Developer Tools Disabled:</strong> DevTools, right-click context menu, and inspect shortcuts are blocked.</li>
+                </ul>
+            </div>
+
+            <div style="margin-bottom: 1.25rem;">
+                <label style="font-size: 0.85rem; font-weight: 700; display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+                    <span><i class="fa-solid fa-camera" style="color: var(--accent-cyan);"></i> Live Camera & Microphone Test Preview</span>
+                    <span id="webcamStatusBadge" style="color: var(--accent-amber); font-weight: 600; font-size: 0.8rem;">Initializing camera...</span>
+                </label>
+
+                <div style="position: relative; width: 100%; height: 220px; background: #000; border-radius: var(--radius-md); overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                    <video id="preExamWebcamFeed" autoplay playsinline muted style="width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1);"></video>
+                    <div id="camFallbackMsg" style="position: absolute; text-align: center; color: #fff; padding: 1rem;">
+                        <i class="fa-solid fa-camera-rotate" style="font-size: 2rem; margin-bottom: 0.5rem; color: var(--accent-cyan);"></i>
+                        <p style="font-size: 0.85rem;">Click "Enable Camera" to grant webcam access for your exam.</p>
+                        <button id="enableCamBtn" type="button" class="btn btn-secondary btn-sm" style="margin-top: 0.5rem; font-size: 0.8rem;">
+                            <i class="fa-solid fa-video"></i> Allow Camera Access
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button type="button" id="cancelPreExamBtn" class="btn btn-secondary">Cancel</button>
+                <button type="button" id="launchExamTabBtn" class="btn btn-success btn-lg" style="padding: 0.75rem 1.5rem;">
+                    <i class="fa-solid fa-rocket"></i> Launch Exam in Secure Tab
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications Container -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- Scripts -->
+    <script src="lottie.min.js"></script>
+    <script src="animations/no-item-found.js"></script>
+    <script src="animations/locked.js"></script>
+    <script src="https://www.youtube.com/iframe_api"></script>
+    <script type="module" src="firebase-config.js"></script>
+    <script src="store.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
