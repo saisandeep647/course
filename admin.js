@@ -429,15 +429,24 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (window.UseasStore) {
                     window.UseasStore._adminAuthenticated = true;
                     try { sessionStorage.setItem('useas_admin_session_v1', 'true'); } catch (e) {}
-                    await window.UseasStore.syncAllToCloud({ onlyDirtyWhenCloudInitialized: true });
+                    const synced = await window.UseasStore.syncAllToCloud({ onlyDirtyWhenCloudInitialized: true });
+                    checkAdminSession();
+                    updateCloudSyncBadge();
+                    renderAdminDashboard();
+                    renderAdminRegistrations();
+                    if (synced) {
+                        showToast('Google Admin connected & all courses synced globally!', 'success');
+                    } else {
+                        showToast('Google Admin connected, but Firestore write was rejected — ensure firestore.rules is published in Firebase Console.', 'warning');
+                    }
+                } else {
+                    checkAdminSession();
+                    updateCloudSyncBadge();
                 }
-                checkAdminSession();
-                updateCloudSyncBadge();
-                renderAdminDashboard();
-                renderAdminRegistrations();
-                showToast('Google Admin connected & all courses synced globally!', 'success');
             } catch (err) {
-                const msg = (err && err.message) ? err.message : 'Google sign-in failed.';
+                const msg = (window.UseasSyncUtils && typeof window.UseasSyncUtils.formatFirebaseAuthError === 'function')
+                    ? window.UseasSyncUtils.formatFirebaseAuthError(err, window.location ? window.location.hostname : '')
+                    : ((err && err.message) ? err.message : 'Google sign-in failed.');
                 if (adminLoginError && adminLoginGate && adminLoginGate.classList.contains('active')) {
                     adminLoginError.textContent = msg;
                     adminLoginError.style.display = 'block';
@@ -467,10 +476,14 @@ document.addEventListener('DOMContentLoaded', () => {
                         triggerBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Syncing...</span>';
                     }
                     try {
-                        await window.UseasStore.syncAllToCloud();
+                        const ok = await window.UseasStore.syncAllToCloud();
                         renderAdminDashboard();
                         renderAdminRegistrations();
-                        showToast('All courses, images, students, and settings synced to Cloud Firestore!', 'success');
+                        if (ok) {
+                            showToast('All courses, images, students, and settings synced to Cloud Firestore!', 'success');
+                        } else {
+                            showToast('Cloud Firestore sync failed — check that firestore.rules allows saisandeeep74@gmail.com.', 'danger');
+                        }
                     } finally {
                         if (triggerBtn) {
                             triggerBtn.disabled = false;

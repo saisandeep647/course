@@ -49,6 +49,7 @@ let db = null;
 let auth = null;
 let authReady = false;
 let currentAuthUser = null;
+let firebaseConfigSource = "";
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
 
@@ -132,19 +133,79 @@ async function testConnection() {
     }
 }
 
-async function initFirebase() {
+function extractValidFirebaseConfig(raw) {
+    if (typeof window !== "undefined" && window.UseasSyncUtils && typeof window.UseasSyncUtils.extractFirebaseClientConfig === "function") {
+        return window.UseasSyncUtils.extractFirebaseClientConfig(raw);
+    }
+    if (!raw || typeof raw !== "object") return null;
+    if (Object.prototype.hasOwnProperty.call(raw, "configured")) {
+        if (!raw.configured || !raw.config || typeof raw.config !== "object") return null;
+        raw = raw.config;
+    }
+    const apiKey = typeof raw.apiKey === "string" ? raw.apiKey.trim() : "";
+    const projectId = typeof raw.projectId === "string" ? raw.projectId.trim() : "";
+    if (!apiKey || !projectId || projectId === "remixed-project-id") return null;
+    return {
+        apiKey,
+        appId: typeof raw.appId === "string" ? raw.appId.trim() : "",
+        authDomain: typeof raw.authDomain === "string" ? raw.authDomain.trim() : `${projectId}.firebaseapp.com`,
+        firestoreDatabaseId: typeof raw.firestoreDatabaseId === "string" ? raw.firestoreDatabaseId.trim() : "",
+        projectId,
+        storageBucket: typeof raw.storageBucket === "string" ? raw.storageBucket.trim() : "",
+        messagingSenderId: typeof raw.messagingSenderId === "string" ? raw.messagingSenderId.trim() : "",
+        measurementId: typeof raw.measurementId === "string" ? raw.measurementId.trim() : ""
+    };
+}
+
+async function resolveFirebaseConfigPayload() {
+    // 1. Try Express backend config endpoint when hosted on Node server
     try {
         const res = await fetch("/api/firebase-config", { cache: "no-store" });
-        if (!res.ok) return null;
-        const payload = await res.json();
-        if (!payload || !payload.configured || !payload.config || !payload.config.apiKey) {
+        if (res.ok) {
+            const ctype = (res.headers.get("content-type") || "").toLowerCase();
+            if (!ctype || ctype.includes("application/json")) {
+                const payload = await res.json();
+                const cfg = extractValidFirebaseConfig(payload);
+                if (cfg) {
+                    return { config: cfg, source: "api" };
+                }
+            }
+        }
+    } catch (e) {
+        // Ignore and fall back to static config file next to firebase-config.js
+    }
+
+    // 2. Fallback for static hosting (e.g. GitHub Pages /course/): read ./firebase-applet-config.json
+    try {
+        const staticConfigUrl = new URL("./firebase-applet-config.json", import.meta.url).href;
+        const staticRes = await fetch(staticConfigUrl, { cache: "no-store" });
+        if (staticRes.ok) {
+            const staticPayload = await staticRes.json();
+            const cfg = extractValidFirebaseConfig(staticPayload);
+            if (cfg) {
+                return { config: cfg, source: "static-json" };
+            }
+        }
+    } catch (e) {
+        // Ignore
+    }
+
+    return null;
+}
+
+async function initFirebase() {
+    try {
+        const resolved = await resolveFirebaseConfigPayload();
+        if (!resolved || !resolved.config) {
             console.info("Firebase not configured — running with server + LocalStorage persistence.");
             return null;
         }
+        const fbConfig = resolved.config;
+        firebaseConfigSource = resolved.source;
 
-        app = initializeApp(payload.config);
+        app = initializeApp(fbConfig);
         try {
-            if (payload.config.measurementId) {
+            if (fbConfig.measurementId) {
                 analytics = getAnalytics(app);
             }
         } catch (e) {
@@ -152,12 +213,12 @@ async function initFirebase() {
         }
 
         try {
-            db = payload.config.firestoreDatabaseId
-                ? initializeFirestore(app, { experimentalAutoDetectLongPolling: true }, payload.config.firestoreDatabaseId)
+            db = fbConfig.firestoreDatabaseId
+                ? initializeFirestore(app, { experimentalAutoDetectLongPolling: true }, fbConfig.firestoreDatabaseId)
                 : initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
         } catch (e) {
-            db = payload.config.firestoreDatabaseId
-                ? getFirestore(app, payload.config.firestoreDatabaseId)
+            db = fbConfig.firestoreDatabaseId
+                ? getFirestore(app, fbConfig.firestoreDatabaseId)
                 : getFirestore(app);
         }
         auth = getAuth(app);
@@ -240,6 +301,7 @@ window.UseasFirebase = db ? {
     db,
     auth,
     isConnected: true,
+    configSource: firebaseConfigSource,
 
     isAuthReady() {
         return authReady;

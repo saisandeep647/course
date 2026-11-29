@@ -5,7 +5,9 @@ const {
     isAuthorizedAdminEmail,
     shouldSeedInitialCloud,
     reconcileCloudCourses,
-    filterCoursesForSync
+    filterCoursesForSync,
+    extractFirebaseClientConfig,
+    formatFirebaseAuthError
 } = require('./sync-utils.js');
 
 test('isAuthorizedAdminEmail authorizes primary and legacy admin emails case-insensitively', () => {
@@ -168,3 +170,43 @@ test('filterCoursesForSync skips non-dirty defaults during auto-login sync when 
     });
     assert.deepEqual(manualSync.map(c => c.id), ['course-101', 'course-custom']);
 });
+
+test('extractFirebaseClientConfig normalizes API response and static firebase-applet-config.json while rejecting placeholders', () => {
+    const apiCfg = extractFirebaseClientConfig({
+        configured: true,
+        config: {
+            projectId: 'gen-lang-client-0134331746',
+            apiKey: 'AIzaTestKey123',
+            firestoreDatabaseId: 'ai-studio-db-1'
+        }
+    });
+    assert.equal(apiCfg.projectId, 'gen-lang-client-0134331746');
+    assert.equal(apiCfg.apiKey, 'AIzaTestKey123');
+    assert.equal(apiCfg.firestoreDatabaseId, 'ai-studio-db-1');
+    assert.equal(apiCfg.authDomain, 'gen-lang-client-0134331746.firebaseapp.com');
+
+    const staticJsonCfg = extractFirebaseClientConfig({
+        projectId: 'gen-lang-client-0134331746',
+        appId: '1:917:web:abc',
+        apiKey: 'AIzaStaticKey456',
+        authDomain: 'gen-lang-client-0134331746.firebaseapp.com',
+        firestoreDatabaseId: 'ai-studio-db-1'
+    });
+    assert.equal(staticJsonCfg.projectId, 'gen-lang-client-0134331746');
+    assert.equal(staticJsonCfg.apiKey, 'AIzaStaticKey456');
+
+    assert.equal(extractFirebaseClientConfig({ configured: false, config: null }), null);
+    assert.equal(extractFirebaseClientConfig({ projectId: 'remixed-project-id', apiKey: 'AIzaPlaceholder' }), null);
+    assert.equal(extractFirebaseClientConfig({ projectId: 'gen-lang-client-0134331746', apiKey: '' }), null);
+});
+
+test('formatFirebaseAuthError gives actionable guidance for unauthorized domains and rules denials', () => {
+    const domainErr = formatFirebaseAuthError({ code: 'auth/unauthorized-domain', message: 'Firebase: Error (auth/unauthorized-domain).' }, 'saisandeep647.github.io');
+    assert.match(domainErr, /saisandeep647\.github\.io/);
+    assert.match(domainErr, /Authorized Domains/i);
+
+    const permErr = formatFirebaseAuthError({ code: 'permission-denied', message: 'Missing or insufficient permissions.' });
+    assert.match(permErr, /firestore\.rules/);
+    assert.match(permErr, /saisandeeep74@gmail\.com/);
+});
+

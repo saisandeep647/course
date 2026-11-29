@@ -137,11 +137,57 @@
         return valid;
     }
 
+    function extractFirebaseClientConfig(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+        if (Object.prototype.hasOwnProperty.call(raw, 'configured')) {
+            if (!raw.configured || !raw.config || typeof raw.config !== 'object') return null;
+            raw = raw.config;
+        }
+        const apiKey = typeof raw.apiKey === 'string' ? raw.apiKey.trim() : '';
+        const projectId = typeof raw.projectId === 'string' ? raw.projectId.trim() : '';
+        if (!apiKey || !projectId || projectId === 'remixed-project-id') {
+            return null;
+        }
+        return {
+            apiKey,
+            appId: typeof raw.appId === 'string' ? raw.appId.trim() : '',
+            authDomain: typeof raw.authDomain === 'string' ? raw.authDomain.trim() : `${projectId}.firebaseapp.com`,
+            firestoreDatabaseId: typeof raw.firestoreDatabaseId === 'string' ? raw.firestoreDatabaseId.trim() : '',
+            projectId,
+            storageBucket: typeof raw.storageBucket === 'string' ? raw.storageBucket.trim() : '',
+            messagingSenderId: typeof raw.messagingSenderId === 'string' ? raw.messagingSenderId.trim() : '',
+            measurementId: typeof raw.measurementId === 'string' ? raw.measurementId.trim() : ''
+        };
+    }
+
+    function formatFirebaseAuthError(err, currentHost) {
+        const rawCode = err && err.code ? String(err.code) : '';
+        const rawMsg = err && err.message ? String(err.message) : '';
+        const host = currentHost ? String(currentHost).trim() : '';
+
+        if (rawCode === 'auth/unauthorized-domain' || rawMsg.includes('auth/unauthorized-domain')) {
+            const domainHint = host ? ` (${host})` : '';
+            return `Google Sign-In blocked: this domain${domainHint} is not in Firebase Authorized Domains. Add it in Firebase Console -> Authentication -> Settings -> Authorized domains, or sign in on the AI Studio Admin URL.`;
+        }
+        if (rawCode === 'permission-denied' || rawMsg.includes('permission-denied') || rawMsg.includes('Missing or insufficient permissions')) {
+            return 'Cloud Firestore permission denied: publish the updated firestore.rules in Firebase Console so saisandeeep74@gmail.com has Admin write access.';
+        }
+        if (rawCode === 'auth/popup-closed-by-user' || rawMsg.includes('auth/popup-closed-by-user')) {
+            return 'Google Sign-In popup was closed before completing sign-in.';
+        }
+        if (rawCode === 'auth/popup-blocked' || rawMsg.includes('auth/popup-blocked')) {
+            return 'Popup was blocked by your browser. Please allow popups for this site and click Sign in with Google again.';
+        }
+        return rawMsg || 'Google sign-in failed.';
+    }
+
     return {
         AUTHORIZED_ADMIN_EMAILS,
         isAuthorizedAdminEmail,
         shouldSeedInitialCloud,
         reconcileCloudCourses,
-        filterCoursesForSync
+        filterCoursesForSync,
+        extractFirebaseClientConfig,
+        formatFirebaseAuthError
     };
 }));

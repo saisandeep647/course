@@ -165,6 +165,7 @@ class StoreManager {
         this._pendingRegistrationIds = new Set();
         this._adminAuthenticated = false;
         this._lastServerSyncAt = 0;
+        this._serverApiAvailable = null;
         this._serverEventSource = null;
         this._syncInFlight = null;
         this._cloudCoursesSynced = false;
@@ -172,6 +173,7 @@ class StoreManager {
         this._cloudSiteSettingsExists = false;
         this._cloudSettingsSynced = false;
         this._cloudRegistrationsSynced = false;
+        this._lastCloudCoursesPayload = null;
         this._lastCloudSyncPromise = Promise.resolve({ ok: true, reason: 'idle' });
         this._resolveCloudInitialCourses = null;
         this._cloudInitialCoursesPromise = new Promise((resolve) => {
@@ -478,6 +480,7 @@ class StoreManager {
 
     _sendServerRequest(url, method = 'POST', body = undefined) {
         if (typeof window === 'undefined' || typeof fetch !== 'function') return Promise.resolve(null);
+        if (this._serverApiAvailable === false) return Promise.resolve(null);
         const options = {
             method,
             headers: { 'Content-Type': 'application/json' },
@@ -487,7 +490,13 @@ class StoreManager {
             options.body = JSON.stringify(body);
         }
         return fetch(url, options)
-            .then(r => (r.ok ? r.json() : null))
+            .then(r => {
+                if (r.status === 404 || r.status === 405) {
+                    this._serverApiAvailable = false;
+                    return null;
+                }
+                return r.ok ? r.json() : null;
+            })
             .catch(() => null);
     }
 
@@ -654,15 +663,36 @@ class StoreManager {
 
     syncFromServer(force = false) {
         if (typeof window === 'undefined' || typeof fetch !== 'function') return Promise.resolve();
+        if (this._serverApiAvailable === false) return Promise.resolve();
         const now = Date.now();
         if (!force && this._syncInFlight) return this._syncInFlight;
         if (!force && now - this._lastServerSyncAt < 1200) return Promise.resolve();
 
         this._lastServerSyncAt = now;
         this._syncInFlight = fetch('/api/store', { cache: 'no-store' })
-            .then(resp => (resp.ok ? resp.json() : null))
+            .then(resp => {
+                if (resp.status === 404 || resp.status === 405) {
+                    this._serverApiAvailable = false;
+                    if (this._serverEventSource) {
+                        try { this._serverEventSource.close(); } catch (e) {}
+                        this._serverEventSource = null;
+                    }
+                    return null;
+                }
+                if (!resp.ok) return null;
+                const ctype = (resp.headers.get('content-type') || '').toLowerCase();
+                if (ctype && !ctype.includes('application/json')) {
+                    this._serverApiAvailable = false;
+                    return null;
+                }
+                this._serverApiAvailable = true;
+                return resp.json();
+            })
             .then(data => {
-                if (data) this.applyServerSnapshot(data);
+                if (data && typeof data === 'object') {
+                    this._serverApiAvailable = true;
+                    this.applyServerSnapshot(data);
+                }
             })
             .catch(() => {})
             .finally(() => {
@@ -676,8 +706,12 @@ class StoreManager {
 
         const initial = this.syncFromServer(true);
 
-        if (typeof EventSource !== 'undefined') {
+        initial.then(() => {
+            if (this._serverApiAvailable !== true || typeof EventSource === 'undefined') return;
             try {
+                if (this._serverEventSource) {
+                    try { this._serverEventSource.close(); } catch (e) {}
+                }
                 const es = new EventSource('/api/events');
                 this._serverEventSource = es;
                 const handleRemoteEvent = () => {
@@ -686,14 +720,14 @@ class StoreManager {
                 ['courses-updated', 'students-updated', 'registrations-updated', 'progress-updated', 'site-settings-updated', 'admin-profile-updated']
                     .forEach(evtName => es.addEventListener(evtName, handleRemoteEvent));
             } catch (e) {}
-        }
+        });
 
         window.addEventListener('focus', () => this.syncFromServer());
         document.addEventListener('visibilitychange', () => {
             if (!document.hidden) this.syncFromServer();
         });
         setInterval(() => {
-            if (!document.hidden) this.syncFromServer();
+            if (!document.hidden && this._serverApiAvailable !== false) this.syncFromServer();
         }, 15000);
 
         return initial;
@@ -767,80 +801,86 @@ class StoreManager {
                 });
             }
 
+            const applyCloudCoursesPayload = (cloudCourses, meta = {}) => {
+                const isFromCache = Boolean(meta && meta.fromCache);
+                const localCourses = this.getCourses();
+                const list = Array.isArray(cloudCourses) ? cloudCourses : [];
+                this._lastCloudCoursesPayload = { list, meta };
+
+                let reconciled;
+                if (typeof window !== 'undefined' && window.UseasSyncUtils && typeof window.UseasSyncUtils.reconcileCloudCourses === 'function') {
+                    reconciled = window.UseasSyncUtils.reconcileCloudCourses({
+                        cloudCourses: list,
+                        localCourses,
+                        deletedCourseIds: this.deletedCourseIds,
+                        dirtyCourseIds: this.dirtyCourseIds,
+                        isAdminCloud,
+                        isFromCache,
+                        cloudSettingsExists: this._cloudSiteSettingsExists,
+                        cloudHadCourses: this._cloudHadCourses,
+                        cloudCoursesSynced: this._cloudCoursesSynced
+                    });
+                } else {
+                    const validCloud = list.filter(c => c && typeof c === 'object' && c.id && !this.deletedCourseIds.has(c.id));
+                    if (list.length === 0 && isFromCache && !this._cloudCoursesSynced) {
+                        reconciled = { defer: true, courses: localCourses, needsSeed: false, cloudHadCourses: this._cloudHadCourses, dirtyToPush: [], authoritativeFromCloud: false };
+                    } else {
+                        const nextHad = this._cloudHadCourses || list.length > 0;
+                        const initialized = nextHad || this._cloudSiteSettingsExists;
+                        reconciled = {
+                            defer: false,
+                            courses: initialized ? validCloud : localCourses,
+                            needsSeed: Boolean(!initialized && isAdminCloud && !isFromCache && localCourses.length > 0),
+                            cloudHadCourses: nextHad,
+                            dirtyToPush: [],
+                            authoritativeFromCloud: Boolean(initialized && !isFromCache)
+                        };
+                    }
+                }
+
+                if (reconciled.defer) {
+                    return;
+                }
+
+                this._cloudHadCourses = Boolean(reconciled.cloudHadCourses);
+
+                if (reconciled.needsSeed) {
+                    this._cloudCoursesSynced = true;
+                    this.syncAllToCloud({ onlyDirtyWhenCloudInitialized: false });
+                } else {
+                    this.courses = reconciled.courses;
+                    if (reconciled.authoritativeFromCloud || this._cloudHadCourses || this._cloudSiteSettingsExists) {
+                        if (!isFromCache) {
+                            this._cloudCoursesSynced = true;
+                        }
+                        try { localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify(this.courses)); } catch (e) {}
+                        if (isAdminCloud && !isFromCache) {
+                            this._sendServerRequest('/api/courses/sync', 'PUT', { courses: this.courses, replace: true });
+                        }
+                    }
+                    if (Array.isArray(reconciled.dirtyToPush) && reconciled.dirtyToPush.length > 0) {
+                        reconciled.dirtyToPush.forEach(c => this._syncCourseToCloud(c));
+                    }
+                }
+
+                if ((!isFromCache || reconciled.courses.length > 0) && typeof this._resolveCloudInitialCourses === 'function') {
+                    this._resolveCloudInitialCourses();
+                    this._resolveCloudInitialCourses = null;
+                }
+
+                window.dispatchEvent(new CustomEvent('courses-updated'));
+            };
+
             if (typeof fb.listenCourses === 'function') {
                 fb.listenCourses((cloudCourses, meta = {}) => {
-                    const isFromCache = Boolean(meta && meta.fromCache);
-                    const localCourses = this.getCourses();
-                    const list = Array.isArray(cloudCourses) ? cloudCourses : [];
-
-                    let reconciled;
-                    if (typeof window !== 'undefined' && window.UseasSyncUtils && typeof window.UseasSyncUtils.reconcileCloudCourses === 'function') {
-                        reconciled = window.UseasSyncUtils.reconcileCloudCourses({
-                            cloudCourses: list,
-                            localCourses,
-                            deletedCourseIds: this.deletedCourseIds,
-                            dirtyCourseIds: this.dirtyCourseIds,
-                            isAdminCloud,
-                            isFromCache,
-                            cloudSettingsExists: this._cloudSiteSettingsExists,
-                            cloudHadCourses: this._cloudHadCourses,
-                            cloudCoursesSynced: this._cloudCoursesSynced
-                        });
-                    } else {
-                        const validCloud = list.filter(c => c && typeof c === 'object' && c.id && !this.deletedCourseIds.has(c.id));
-                        if (list.length === 0 && isFromCache && !this._cloudCoursesSynced) {
-                            reconciled = { defer: true, courses: localCourses, needsSeed: false, cloudHadCourses: this._cloudHadCourses, dirtyToPush: [], authoritativeFromCloud: false };
-                        } else {
-                            const nextHad = this._cloudHadCourses || list.length > 0;
-                            const initialized = nextHad || this._cloudSiteSettingsExists;
-                            reconciled = {
-                                defer: false,
-                                courses: initialized ? validCloud : localCourses,
-                                needsSeed: Boolean(!initialized && isAdminCloud && !isFromCache && localCourses.length > 0),
-                                cloudHadCourses: nextHad,
-                                dirtyToPush: [],
-                                authoritativeFromCloud: Boolean(initialized && !isFromCache)
-                            };
-                        }
-                    }
-
-                    if (reconciled.defer) {
-                        return;
-                    }
-
-                    this._cloudHadCourses = Boolean(reconciled.cloudHadCourses);
-
-                    if (reconciled.needsSeed) {
-                        this._cloudCoursesSynced = true;
-                        this.syncAllToCloud({ onlyDirtyWhenCloudInitialized: false });
-                    } else {
-                        this.courses = reconciled.courses;
-                        if (reconciled.authoritativeFromCloud || this._cloudHadCourses || this._cloudSiteSettingsExists) {
-                            if (!isFromCache) {
-                                this._cloudCoursesSynced = true;
-                            }
-                            try { localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify(this.courses)); } catch (e) {}
-                            if (isAdminCloud && !isFromCache) {
-                                this._sendServerRequest('/api/courses/sync', 'PUT', { courses: this.courses, replace: true });
-                            }
-                        }
-                        if (Array.isArray(reconciled.dirtyToPush) && reconciled.dirtyToPush.length > 0) {
-                            reconciled.dirtyToPush.forEach(c => this._syncCourseToCloud(c));
-                        }
-                    }
-
-                    if ((!isFromCache || reconciled.courses.length > 0) && typeof this._resolveCloudInitialCourses === 'function') {
-                        this._resolveCloudInitialCourses();
-                        this._resolveCloudInitialCourses = null;
-                    }
-
-                    window.dispatchEvent(new CustomEvent('courses-updated'));
+                    applyCloudCoursesPayload(cloudCourses, meta);
                 });
             }
 
             if (typeof fb.listenSiteSettings === 'function') {
                 fb.listenSiteSettings((cloudSettings) => {
                     if (cloudSettings && typeof cloudSettings === 'object') {
+                        const prevExists = this._cloudSiteSettingsExists;
                         this._cloudSiteSettingsExists = true;
                         this._cloudSettingsSynced = true;
                         this.siteSettings = { ...DEFAULT_SITE_SETTINGS, ...cloudSettings };
@@ -849,6 +889,9 @@ class StoreManager {
                             this._sendServerRequest('/api/site-settings', 'PUT', this.siteSettings);
                         }
                         window.dispatchEvent(new CustomEvent('site-settings-updated'));
+                        if (!prevExists && this._lastCloudCoursesPayload && !this._cloudCoursesSynced) {
+                            applyCloudCoursesPayload(this._lastCloudCoursesPayload.list, this._lastCloudCoursesPayload.meta);
+                        }
                     } else {
                         this._cloudSiteSettingsExists = false;
                         if (isAdminCloud) {
