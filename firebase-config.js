@@ -300,6 +300,22 @@ window.UseasFirebase = db ? {
     analytics,
     db,
     auth,
+    firestore: {
+        collection,
+        query,
+        where,
+        doc,
+        onSnapshot
+    },
+    toEpochMs,
+    reportFirestoreError(error, operationType = OperationType.LIST, path = "courses") {
+        try {
+            handleFirestoreError(error, operationType, path);
+        } catch (e) {
+            return e;
+        }
+        return null;
+    },
     isConnected: true,
     configSource: firebaseConfigSource,
 
@@ -616,6 +632,40 @@ window.UseasFirebase = db ? {
             handleFirestoreError(err, OperationType.LIST, path);
         });
         replaceListener("courses", unsub);
+    },
+
+    subscribeCoursesCollection(callback, onError) {
+        if (!db || typeof callback !== "function") return () => {};
+        const isAdmin = isBootstrappedAdminUser(auth ? auth.currentUser : null);
+        const path = "courses";
+        const q = isAdmin
+            ? collection(db, "courses")
+            : query(collection(db, "courses"), where("isPublished", "==", true));
+
+        return onSnapshot(q, (snapshot) => {
+            const list = snapshot.docs.map((d) => {
+                const data = d.data();
+                if (typeof window !== "undefined" && window.UseasSyncUtils && typeof window.UseasSyncUtils.normalizeCourseSnapshotRecord === "function") {
+                    return window.UseasSyncUtils.normalizeCourseSnapshotRecord(data, d.id, toEpochMs);
+                }
+                return {
+                    ...data,
+                    id: data.id || d.id,
+                    createdAt: toEpochMs(data.createdAt),
+                    updatedAt: toEpochMs(data.updatedAt)
+                };
+            }).filter(Boolean);
+            callback(list, {
+                empty: snapshot.empty,
+                fromCache: snapshot.metadata.fromCache,
+                docChangesCount: typeof snapshot.docChanges === "function" ? snapshot.docChanges().length : list.length
+            });
+        }, (err) => {
+            if (typeof onError === "function") {
+                try { onError(err); } catch (e) {}
+            }
+            handleFirestoreError(err, OperationType.LIST, path);
+        });
     },
 
     // ==================== STUDENTS ====================

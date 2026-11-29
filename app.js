@@ -62,6 +62,9 @@ document.addEventListener('DOMContentLoaded', () => {
     let searchQuery = '';
     let activeCourse = null;
     let activeLesson = null;
+    let liveFirestoreCourses = null;
+    let realtimeCoursesListenerUnsub = null;
+    let realtimeCoursesServerReady = false;
     let ytPlayer = null;
     let playerTimeInterval = null;
     let isScrubbing = false;
@@ -1194,26 +1197,147 @@ document.addEventListener('DOMContentLoaded', () => {
             updateNextBtnLockState();
         };
 
+        const handleRealtimeRegistrationModalRefresh = () => {
+            if (!courseRegisterModal || !courseRegisterModal.classList.contains('active')) return;
+            const regCourseIdEl = document.getElementById('regCourseIdInput');
+            const targetId = regCourseIdEl ? regCourseIdEl.value : '';
+            if (!targetId) return;
+            const latestCourse = getSafeAllCourses().find(c => c && c.id === targetId);
+            if (!latestCourse || latestCourse.isPublished === false) {
+                closeCourseRegistrationModal();
+                showToast('This course is no longer available.', 'info');
+                return;
+            }
+            if (regCourseTitleSubtitle) {
+                regCourseTitleSubtitle.textContent = `Registering for: ${latestCourse.title}`;
+            }
+        };
+
+        const detachFirestoreCoursesRealtimeListener = () => {
+            if (typeof realtimeCoursesListenerUnsub === 'function') {
+                try { realtimeCoursesListenerUnsub(); } catch (e) {}
+            }
+            realtimeCoursesListenerUnsub = null;
+        };
+
+        const attachFirestoreCoursesRealtimeListener = () => {
+            const fb = window.UseasFirebase;
+            if (!fb || !fb.db || !fb.firestore || typeof fb.firestore.onSnapshot !== 'function') {
+                return;
+            }
+            detachFirestoreCoursesRealtimeListener();
+
+            const { db, firestore } = fb;
+            const isAdminCloud = typeof fb.isCurrentUserAdmin === 'function' && fb.isCurrentUserAdmin();
+            const coursesQuery = isAdminCloud
+                ? firestore.collection(db, 'courses')
+                : firestore.query(firestore.collection(db, 'courses'), firestore.where('isPublished', '==', true));
+
+            const toEpoch = typeof fb.toEpochMs === 'function'
+                ? fb.toEpochMs
+                : (v) => (typeof v === 'number' ? v : 0);
+
+            realtimeCoursesListenerUnsub = firestore.onSnapshot(
+                coursesQuery,
+                (snapshot) => {
+                    const isFromCache = Boolean(snapshot.metadata && snapshot.metadata.fromCache);
+                    if (snapshot.empty && isFromCache && !realtimeCoursesServerReady) {
+                        return;
+                    }
+
+                    const rawCourses = snapshot.docs.map((docSnap) => {
+                        const raw = docSnap.data();
+                        if (window.UseasSyncUtils && typeof window.UseasSyncUtils.normalizeCourseSnapshotRecord === 'function') {
+                            return window.UseasSyncUtils.normalizeCourseSnapshotRecord(raw, docSnap.id, toEpoch);
+                        }
+                        return {
+                            ...raw,
+                            id: (raw && raw.id) || docSnap.id,
+                            createdAt: toEpoch(raw && raw.createdAt),
+                            updatedAt: toEpoch(raw && raw.updatedAt)
+                        };
+                    }).filter(Boolean);
+
+                    const store = window.UseasStore;
+                    const deletedSet = store && store.deletedCourseIds instanceof Set ? store.deletedCourseIds : new Set();
+                    const cloudInitialized = Boolean(
+                        rawCourses.length > 0 ||
+                        (store && (store._cloudHadCourses || store._cloudSiteSettingsExists || store._cloudCoursesSynced))
+                    );
+
+                    // Ignore empty cloud snapshot only if cloud has not been initialized yet and local store has defaults
+                    if (!cloudInitialized && store && Array.isArray(store.getCourses()) && store.getCourses().length > 0) {
+                        return;
+                    }
+
+                    const nextCourses = rawCourses.filter(c => !deletedSet.has(c.id));
+                    const prevCourses = Array.isArray(liveFirestoreCourses)
+                        ? liveFirestoreCourses
+                        : (store && typeof store.getCourses === 'function' ? store.getCourses() : []);
+
+                    const diff = (window.UseasSyncUtils && typeof window.UseasSyncUtils.diffCourseCatalog === 'function')
+                        ? window.UseasSyncUtils.diffCourseCatalog(prevCourses, nextCourses)
+                        : { hasChanges: true };
+
+                    const wasReady = realtimeCoursesServerReady;
+                    if (!isFromCache) {
+                        realtimeCoursesServerReady = true;
+                    }
+
+                    liveFirestoreCourses = nextCourses;
+                    if (store) {
+                        if (rawCourses.length > 0) store._cloudHadCourses = true;
+                        if (!isFromCache) store._cloudCoursesSynced = true;
+                        store.courses = nextCourses;
+                        try { localStorage.setItem('useas_courses_v1', JSON.stringify(nextCourses)); } catch (e) {}
+                    }
+
+                    if (!wasReady || diff.hasChanges) {
+                        renderCourses();
+                        handleRealtimePlayerRefresh();
+                        handleRealtimeRegistrationModalRefresh();
+                    }
+                },
+                (err) => {
+                    if (fb && typeof fb.reportFirestoreError === 'function') {
+                        fb.reportFirestoreError(err, 'list', 'courses');
+                    } else {
+                        console.warn('Firestore courses real-time listener error:', err);
+                    }
+                }
+            );
+        };
+
+        attachFirestoreCoursesRealtimeListener();
+
         if (window.UseasStore && typeof window.UseasStore.ready === 'function') {
             window.UseasStore.ready().then(() => {
                 updateStudentHeaderUI();
                 renderCourses();
                 handleRealtimePlayerRefresh();
+                handleRealtimeRegistrationModalRefresh();
             });
         }
 
         window.addEventListener('courses-updated', () => {
+            if (window.UseasStore && typeof window.UseasStore.getCourses === 'function') {
+                liveFirestoreCourses = window.UseasStore.getCourses();
+            }
             renderCourses();
             handleRealtimePlayerRefresh();
+            handleRealtimeRegistrationModalRefresh();
         });
         window.addEventListener('firebase-ready', () => {
+            attachFirestoreCoursesRealtimeListener();
             updateStudentHeaderUI();
             renderCourses();
         });
         window.addEventListener('firebase-auth-changed', () => {
+            attachFirestoreCoursesRealtimeListener();
             updateStudentHeaderUI();
             renderCourses();
         });
+        window.addEventListener('beforeunload', detachFirestoreCoursesRealtimeListener);
         window.addEventListener('registrations-updated', () => {
             renderCourses();
             if (playerModal && playerModal.classList.contains('active') && activeCourse && window.UseasStore) {
@@ -2178,9 +2302,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function getSafeAllCourses() {
-        if (window.UseasStore && typeof window.UseasStore.getCourses === 'function') {
-            const storeCourses = window.UseasStore.getCourses();
-            if (Array.isArray(storeCourses) && storeCourses.length > 0) {
+        const store = window.UseasStore;
+        if (realtimeCoursesServerReady && Array.isArray(liveFirestoreCourses)) {
+            return liveFirestoreCourses;
+        }
+        if (store && typeof store.getCourses === 'function') {
+            const storeCourses = store.getCourses();
+            if (Array.isArray(storeCourses) && (store._cloudCoursesSynced || storeCourses.length > 0)) {
                 return storeCourses;
             }
         }

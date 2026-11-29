@@ -181,6 +181,75 @@
         return rawMsg || 'Google sign-in failed.';
     }
 
+    function normalizeCourseSnapshotRecord(rawData, docId, toEpochMsFn) {
+        const data = (rawData && typeof rawData === 'object') ? rawData : {};
+        const toMs = typeof toEpochMsFn === 'function'
+            ? toEpochMsFn
+            : (v) => (typeof v === 'number' ? v : 0);
+        const id = String(data.id || docId || '').trim();
+        if (!id) return null;
+        return {
+            ...data,
+            id,
+            title: String(data.title || 'Untitled Course'),
+            category: String(data.category || 'General'),
+            level: String(data.level || 'All Levels'),
+            description: String(data.description || ''),
+            thumbnail: String(data.thumbnail || ''),
+            isTop: Boolean(data.isTop),
+            isScrolling: data.isScrolling !== false,
+            isPublished: data.isPublished !== false,
+            lessons: Array.isArray(data.lessons) ? data.lessons : [],
+            createdAt: toMs(data.createdAt),
+            updatedAt: toMs(data.updatedAt)
+        };
+    }
+
+    function diffCourseCatalog(prevCourses, nextCourses) {
+        const prevList = Array.isArray(prevCourses) ? prevCourses.filter(c => c && c.id) : [];
+        const nextList = Array.isArray(nextCourses) ? nextCourses.filter(c => c && c.id) : [];
+        const prevMap = new Map(prevList.map(c => [c.id, c]));
+        const nextMap = new Map(nextList.map(c => [c.id, c]));
+
+        const addedIds = [];
+        const removedIds = [];
+        const updatedIds = [];
+
+        nextList.forEach(nextC => {
+            const prevC = prevMap.get(nextC.id);
+            if (!prevC) {
+                addedIds.push(nextC.id);
+                return;
+            }
+            const changed =
+                (prevC.title || '') !== (nextC.title || '') ||
+                (prevC.category || '') !== (nextC.category || '') ||
+                (prevC.level || '') !== (nextC.level || '') ||
+                (prevC.description || '') !== (nextC.description || '') ||
+                (prevC.thumbnail || '') !== (nextC.thumbnail || '') ||
+                Boolean(prevC.isTop) !== Boolean(nextC.isTop) ||
+                (prevC.isScrolling !== false) !== (nextC.isScrolling !== false) ||
+                (prevC.isPublished !== false) !== (nextC.isPublished !== false) ||
+                JSON.stringify(prevC.lessons || []) !== JSON.stringify(nextC.lessons || []);
+            if (changed) {
+                updatedIds.push(nextC.id);
+            }
+        });
+
+        prevList.forEach(prevC => {
+            if (!nextMap.has(prevC.id)) {
+                removedIds.push(prevC.id);
+            }
+        });
+
+        return {
+            addedIds,
+            removedIds,
+            updatedIds,
+            hasChanges: addedIds.length > 0 || removedIds.length > 0 || updatedIds.length > 0
+        };
+    }
+
     return {
         AUTHORIZED_ADMIN_EMAILS,
         isAuthorizedAdminEmail,
@@ -188,6 +257,8 @@
         reconcileCloudCourses,
         filterCoursesForSync,
         extractFirebaseClientConfig,
-        formatFirebaseAuthError
+        formatFirebaseAuthError,
+        normalizeCourseSnapshotRecord,
+        diffCourseCatalog
     };
 }));

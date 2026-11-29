@@ -7,7 +7,9 @@ const {
     reconcileCloudCourses,
     filterCoursesForSync,
     extractFirebaseClientConfig,
-    formatFirebaseAuthError
+    formatFirebaseAuthError,
+    normalizeCourseSnapshotRecord,
+    diffCourseCatalog
 } = require('./sync-utils.js');
 
 test('isAuthorizedAdminEmail authorizes primary and legacy admin emails case-insensitively', () => {
@@ -209,4 +211,49 @@ test('formatFirebaseAuthError gives actionable guidance for unauthorized domains
     assert.match(permErr, /firestore\.rules/);
     assert.match(permErr, /saisandeeep74@gmail\.com/);
 });
+
+test('normalizeCourseSnapshotRecord normalizes Firestore course docs and defaults missing optional fields', () => {
+    const normalized = normalizeCourseSnapshotRecord(
+        {
+            title: 'Java Masterclass',
+            category: 'Programming',
+            isPublished: true,
+            createdAt: { seconds: 100 },
+            updatedAt: { seconds: 200 }
+        },
+        'course-java-1',
+        (ts) => (ts && ts.seconds ? ts.seconds * 1000 : 0)
+    );
+    assert.equal(normalized.id, 'course-java-1');
+    assert.equal(normalized.title, 'Java Masterclass');
+    assert.equal(normalized.level, 'All Levels');
+    assert.equal(normalized.isScrolling, true);
+    assert.equal(normalized.isPublished, true);
+    assert.deepEqual(normalized.lessons, []);
+    assert.equal(normalized.createdAt, 100000);
+    assert.equal(normalized.updatedAt, 200000);
+    assert.equal(normalizeCourseSnapshotRecord({}, ''), null);
+});
+
+test('diffCourseCatalog detects added, updated, and removed courses accurately', () => {
+    const base = [
+        { id: 'c1', title: 'Course 1', category: 'Web', lessons: [{ id: 'l1', title: 'L1' }], isPublished: true },
+        { id: 'c2', title: 'Course 2', category: 'Python', lessons: [], isPublished: true }
+    ];
+    const unchanged = diffCourseCatalog(base, [
+        { ...base[0], updatedAt: 9999 },
+        { ...base[1], updatedAt: 9999 }
+    ]);
+    assert.equal(unchanged.hasChanges, false);
+
+    const changed = diffCourseCatalog(base, [
+        { ...base[0], title: 'Course 1 Updated', lessons: [{ id: 'l1', title: 'L1' }, { id: 'l2', title: 'L2' }] },
+        { id: 'c3', title: 'Java Class', category: 'Programming', lessons: [] }
+    ]);
+    assert.equal(changed.hasChanges, true);
+    assert.deepEqual(changed.addedIds, ['c3']);
+    assert.deepEqual(changed.updatedIds, ['c1']);
+    assert.deepEqual(changed.removedIds, ['c2']);
+});
+
 
