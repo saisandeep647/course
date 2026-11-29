@@ -1,0 +1,147 @@
+(function (root, factory) {
+    if (typeof module === 'object' && module.exports) {
+        module.exports = factory();
+    } else {
+        root.UseasSyncUtils = factory();
+    }
+}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+    'use strict';
+
+    const AUTHORIZED_ADMIN_EMAILS = Object.freeze([
+        'saisandeeep74@gmail.com',
+        'saisandeep6781@gmail.com'
+    ]);
+
+    function isAuthorizedAdminEmail(email) {
+        if (!email || typeof email !== 'string') return false;
+        const normalized = email.trim().toLowerCase();
+        return AUTHORIZED_ADMIN_EMAILS.includes(normalized);
+    }
+
+    function toSet(input) {
+        if (input instanceof Set) return input;
+        if (Array.isArray(input)) return new Set(input.filter(Boolean));
+        return new Set();
+    }
+
+    function shouldSeedInitialCloud(opts = {}) {
+        const cloudCoursesCount = Number(opts.cloudCoursesCount) || 0;
+        const cloudSettingsExists = Boolean(opts.cloudSettingsExists);
+        const cloudHadCourses = Boolean(opts.cloudHadCourses);
+        const localCoursesCount = Number(opts.localCoursesCount) || 0;
+        const isAdminCloud = Boolean(opts.isAdminCloud);
+        const isFromCache = Boolean(opts.isFromCache);
+
+        return Boolean(
+            isAdminCloud &&
+            !isFromCache &&
+            cloudCoursesCount === 0 &&
+            !cloudHadCourses &&
+            !cloudSettingsExists &&
+            localCoursesCount > 0
+        );
+    }
+
+    function reconcileCloudCourses(opts = {}) {
+        const cloudCourses = Array.isArray(opts.cloudCourses) ? opts.cloudCourses : [];
+        const localCourses = Array.isArray(opts.localCourses) ? opts.localCourses : [];
+        const deletedSet = toSet(opts.deletedCourseIds);
+        const dirtySet = toSet(opts.dirtyCourseIds);
+        const isAdminCloud = Boolean(opts.isAdminCloud);
+        const isFromCache = Boolean(opts.isFromCache);
+        const cloudSettingsExists = Boolean(opts.cloudSettingsExists);
+        const cloudHadCourses = Boolean(opts.cloudHadCourses);
+        const cloudCoursesSynced = Boolean(opts.cloudCoursesSynced);
+
+        const validCloud = cloudCourses.filter(c => c && typeof c === 'object' && c.id && !deletedSet.has(c.id));
+        const validLocal = localCourses.filter(c => c && typeof c === 'object' && c.id && !deletedSet.has(c.id));
+
+        if (cloudCourses.length === 0 && isFromCache && !cloudCoursesSynced) {
+            return {
+                defer: true,
+                courses: validLocal,
+                needsSeed: false,
+                cloudHadCourses,
+                dirtyToPush: [],
+                authoritativeFromCloud: false
+            };
+        }
+
+        const nextCloudHadCourses = cloudHadCourses || cloudCourses.length > 0;
+        const cloudInitialized = nextCloudHadCourses || cloudSettingsExists;
+
+        if (!cloudInitialized) {
+            const needsSeed = shouldSeedInitialCloud({
+                cloudCoursesCount: cloudCourses.length,
+                cloudSettingsExists,
+                cloudHadCourses: nextCloudHadCourses,
+                localCoursesCount: validLocal.length,
+                isAdminCloud,
+                isFromCache
+            });
+            return {
+                defer: false,
+                courses: validLocal,
+                needsSeed,
+                cloudHadCourses: nextCloudHadCourses,
+                dirtyToPush: [],
+                authoritativeFromCloud: false
+            };
+        }
+
+        // Cloud Firestore is initialized: authoritative source of truth across all devices.
+        // Only merge explicitly dirty offline edits made on this device before Admin Cloud connected.
+        if (isAdminCloud && !cloudCoursesSynced && dirtySet.size > 0) {
+            const mergedMap = new Map();
+            validCloud.forEach(c => mergedMap.set(c.id, c));
+            const dirtyToPush = [];
+            validLocal.forEach(localC => {
+                if (!dirtySet.has(localC.id)) return;
+                const cloudC = mergedMap.get(localC.id);
+                if (!cloudC || (localC.updatedAt || 0) >= (cloudC.updatedAt || 0)) {
+                    mergedMap.set(localC.id, localC);
+                    dirtyToPush.push(localC);
+                }
+            });
+            return {
+                defer: false,
+                courses: Array.from(mergedMap.values()),
+                needsSeed: false,
+                cloudHadCourses: nextCloudHadCourses,
+                dirtyToPush,
+                authoritativeFromCloud: !isFromCache
+            };
+        }
+
+        return {
+            defer: false,
+            courses: validCloud,
+            needsSeed: false,
+            cloudHadCourses: nextCloudHadCourses,
+            dirtyToPush: [],
+            authoritativeFromCloud: !isFromCache
+        };
+    }
+
+    function filterCoursesForSync(opts = {}) {
+        const courses = Array.isArray(opts.courses) ? opts.courses : [];
+        const deletedSet = toSet(opts.deletedCourseIds);
+        const dirtySet = toSet(opts.dirtyCourseIds);
+        const onlyDirtyWhenCloudInitialized = Boolean(opts.onlyDirtyWhenCloudInitialized);
+        const cloudInitialized = Boolean(opts.cloudInitialized);
+
+        const valid = courses.filter(c => c && typeof c === 'object' && c.id && !deletedSet.has(c.id));
+        if (onlyDirtyWhenCloudInitialized && cloudInitialized) {
+            return valid.filter(c => dirtySet.has(c.id));
+        }
+        return valid;
+    }
+
+    return {
+        AUTHORIZED_ADMIN_EMAILS,
+        isAuthorizedAdminEmail,
+        shouldSeedInitialCloud,
+        reconcileCloudCourses,
+        filterCoursesForSync
+    };
+}));

@@ -1194,6 +1194,14 @@ document.addEventListener('DOMContentLoaded', () => {
             updateNextBtnLockState();
         };
 
+        if (window.UseasStore && typeof window.UseasStore.ready === 'function') {
+            window.UseasStore.ready().then(() => {
+                updateStudentHeaderUI();
+                renderCourses();
+                handleRealtimePlayerRefresh();
+            });
+        }
+
         window.addEventListener('courses-updated', () => {
             renderCourses();
             handleRealtimePlayerRefresh();
@@ -3319,7 +3327,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
             if (dropdownSyncGoogleBtn) {
-                dropdownSyncGoogleBtn.style.display = (!isGoogleConnected && fb && fb.isInitialized) ? 'flex' : 'none';
+                dropdownSyncGoogleBtn.style.display = (!isGoogleConnected && fb && fb.isConnected) ? 'flex' : 'none';
             }
 
             if (authOpenBtn) authOpenBtn.style.display = 'none';

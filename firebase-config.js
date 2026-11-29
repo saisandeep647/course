@@ -29,7 +29,10 @@ import {
     serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
-const BOOTSTRAPPED_ADMIN_EMAIL = "saisandeep6781@gmail.com";
+const BOOTSTRAPPED_ADMIN_EMAILS = [
+    "saisandeeep74@gmail.com",
+    "saisandeep6781@gmail.com"
+];
 
 const OperationType = {
     CREATE: "create",
@@ -110,11 +113,12 @@ function handleFirestoreError(error, operationType, path) {
 }
 
 function isBootstrappedAdminUser(user = currentAuthUser) {
-    return Boolean(
-        user &&
-        user.emailVerified &&
-        String(user.email || "").toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL
-    );
+    if (!user || !user.emailVerified) return false;
+    const email = String(user.email || "").trim().toLowerCase();
+    if (typeof window !== "undefined" && window.UseasSyncUtils && typeof window.UseasSyncUtils.isAuthorizedAdminEmail === "function") {
+        return window.UseasSyncUtils.isAuthorizedAdminEmail(email);
+    }
+    return BOOTSTRAPPED_ADMIN_EMAILS.includes(email);
 }
 
 async function testConnection() {
@@ -373,7 +377,7 @@ window.UseasFirebase = db ? {
             const refDoc = doc(db, "admin_profile", "primary");
             const existing = await getDoc(refDoc);
             const payload = {
-                email: clampStr(adminProfile.email || user.email || BOOTSTRAPPED_ADMIN_EMAIL, 200),
+                email: clampStr(adminProfile.email || user.email || BOOTSTRAPPED_ADMIN_EMAILS[0], 200),
                 name: clampStr(adminProfile.name || "Admin", 150) || "Admin",
                 photo: clampStr(adminProfile.photo || "", 250000),
                 updatedAt: serverTimestamp()
@@ -612,7 +616,7 @@ window.UseasFirebase = db ? {
                         id,
                         uid: targetUid,
                         ...baseFields,
-                        isAbhyas: Boolean(student.isAbhyas),
+                        isAbhyas: isAdmin ? Boolean(student.isAbhyas) : false,
                         createdAt: serverTimestamp()
                     });
                 }

@@ -29,12 +29,13 @@ service cloud.firestore {
     }
 
     function isBootstrappedAdmin() {
-      return isVerifiedUser() && request.auth.token.email == 'saisandeep6781@gmail.com';
+      return isVerifiedUser() &&
+        request.auth.token.email in ['saisandeeep74@gmail.com', 'saisandeep6781@gmail.com'];
     }
 
     function isAdmin() {
       return isVerifiedUser() && (
-        request.auth.token.email == 'saisandeep6781@gmail.com' ||
+        request.auth.token.email in ['saisandeeep74@gmail.com', 'saisandeep6781@gmail.com'] ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }

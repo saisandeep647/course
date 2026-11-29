@@ -386,7 +386,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                     if (bannerDesc) {
                         bannerDesc.style.color = '#78350f';
-                        bannerDesc.textContent = 'Connect Google Admin Sync (saisandeep6781@gmail.com) so new courses, thumbnails, and edits appear live across every device and browser.';
+                        bannerDesc.textContent = 'Connect Google Admin Sync (saisandeeep74@gmail.com) so new courses, thumbnails, and edits appear live across every device and browser.';
                     }
                     if (bannerBtn) {
                         bannerBtn.className = 'btn btn-primary btn-sm';
@@ -429,7 +429,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (window.UseasStore) {
                     window.UseasStore._adminAuthenticated = true;
                     try { sessionStorage.setItem('useas_admin_session_v1', 'true'); } catch (e) {}
-                    await window.UseasStore.syncAllToCloud();
+                    await window.UseasStore.syncAllToCloud({ onlyDirtyWhenCloudInitialized: true });
                 }
                 checkAdminSession();
                 updateCloudSyncBadge();
@@ -502,9 +502,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.UseasStore._adminAuthenticated = true;
                 try { sessionStorage.setItem('useas_admin_session_v1', 'true'); } catch (e) {}
                 checkAdminSession();
-                Promise.resolve(window.UseasStore.syncAllToCloud()).then(() => {
+                Promise.resolve(window.UseasStore.syncAllToCloud({ onlyDirtyWhenCloudInitialized: true })).then(() => {
                     renderAdminDashboard();
                     renderAdminRegistrations();
+                    renderAbhyasLoginPublishBar();
+                    renderSucFieldControlBar();
                 });
             }
         });
@@ -623,6 +625,16 @@ document.addEventListener('DOMContentLoaded', () => {
         setupAdminEventListeners();
         setupAdminSettingsHandlers();
 
+        if (window.UseasStore && typeof window.UseasStore.ready === 'function') {
+            window.UseasStore.ready().then(() => {
+                renderAdminDashboard();
+                renderAdminRegistrations();
+                renderAbhyasLoginPublishBar();
+                renderSucFieldControlBar();
+                updateAdminHeaderProfile();
+            });
+        }
+
         window.addEventListener('courses-updated', () => {
             renderAdminDashboard();
             if (activeManagingCourseId && lessonsModal && lessonsModal.classList.contains('active') && window.UseasStore) {
@@ -681,10 +693,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 const nextState = !current;
                 window.UseasStore.updateSiteSettings({ showAbhyasLogin: nextState });
                 renderAbhyasLoginPublishBar();
-                showToast(
+                notifyCloudSyncStatus(
                     nextState
-                        ? 'Abhyas Login button published to Customer Portal!'
-                        : 'Abhyas Login button hidden from Customer Portal.',
+                        ? 'Abhyas Login button published live across all devices!'
+                        : 'Abhyas Login button hidden live across all devices.',
+                    nextState
+                        ? 'Abhyas Login published locally (connect Google Admin to sync all devices).'
+                        : 'Abhyas Login hidden locally (connect Google Admin to sync all devices).',
                     nextState ? 'success' : 'info'
                 );
             });
@@ -698,10 +713,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 const nextState = !current;
                 window.UseasStore.updateSiteSettings({ showStudentSucField: nextState });
                 renderSucFieldControlBar();
-                showToast(
+                notifyCloudSyncStatus(
                     nextState
-                        ? 'Student SUC Code field is now visible on Login & Sign Up pages.'
-                        : 'Student SUC Code field hidden. Students use Email or Name + Password.',
+                        ? 'Student SUC Code field shown live across all devices.'
+                        : 'Student SUC Code field hidden live across all devices.',
+                    nextState
+                        ? 'Student SUC field shown locally (connect Google Admin to sync all devices).'
+                        : 'Student SUC field hidden locally (connect Google Admin to sync all devices).',
                     nextState ? 'success' : 'info'
                 );
             });
@@ -885,7 +903,11 @@ document.addEventListener('DOMContentLoaded', () => {
                         window.UseasStore.resetToDefault();
                         renderAdminDashboard();
                         renderAdminRegistrations();
-                        showToast('All courses cleared.', 'danger');
+                        notifyCloudSyncStatus(
+                            'All courses cleared across all devices.',
+                            'All courses cleared locally (connect Google Admin to clear Cloud).',
+                            'danger'
+                        );
                     }
                 });
             });
@@ -1134,8 +1156,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         const nextState = !currentlyPublished;
                         window.UseasStore.updateCourseDisplayFlags(courseId, { isPublished: nextState });
                         renderAdminDashboard();
-                        showToast(
-                            nextState ? `"${course.title}" published to users (Abhyas login active).` : `"${course.title}" unpublished from user portal.`,
+                        notifyCloudSyncStatus(
+                            nextState ? `"${course.title}" published live across all devices!` : `"${course.title}" unpublished across all devices.`,
+                            nextState ? `"${course.title}" published locally (connect Google Admin to update all devices).` : `"${course.title}" unpublished locally.`,
                             nextState ? 'success' : 'info'
                         );
                     }
@@ -1150,8 +1173,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         const nextState = !course.isTop;
                         window.UseasStore.updateCourseDisplayFlags(courseId, { isTop: nextState });
                         renderAdminDashboard();
-                        showToast(
-                            nextState ? `"${course.title}" pinned to Top Courses.` : `"${course.title}" removed from Top Courses.`,
+                        notifyCloudSyncStatus(
+                            nextState ? `"${course.title}" pinned to Top Courses globally!` : `"${course.title}" removed from Top Courses globally.`,
+                            nextState ? `"${course.title}" pinned locally (connect Google Admin to sync all devices).` : `"${course.title}" updated locally.`,
                             'success'
                         );
                     }
@@ -1167,8 +1191,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         const nextState = !currentlyScrolling;
                         window.UseasStore.updateCourseDisplayFlags(courseId, { isScrolling: nextState });
                         renderAdminDashboard();
-                        showToast(
-                            nextState ? `"${course.title}" added to Scrolling Banner.` : `"${course.title}" hidden from Scrolling Banner.`,
+                        notifyCloudSyncStatus(
+                            nextState ? `"${course.title}" added to Scrolling Banner globally.` : `"${course.title}" hidden from Scrolling Banner globally.`,
+                            nextState ? `"${course.title}" banner updated locally (connect Google Admin to sync all devices).` : `"${course.title}" banner hidden locally.`,
                             'info'
                         );
                     }
@@ -1880,12 +1905,20 @@ document.addEventListener('DOMContentLoaded', () => {
         renderAdminDashboard();
 
         if (isNewCourse) {
-            showToast('Course & video saved! Opening Lesson Manager...', 'success');
+            notifyCloudSyncStatus(
+                'Course saved & synced live to all devices! Opening Lesson Manager...',
+                'Course saved on this device (connect Google Admin to publish to all devices). Opening Lesson Manager...',
+                'success'
+            );
             setTimeout(() => {
                 openManageVideosModal(targetCourseId);
             }, 250);
         } else {
-            showToast('Course details updated & saved!', 'success');
+            notifyCloudSyncStatus(
+                'Course updated & synced live to all devices!',
+                'Course updated on this device only — connect Google Admin (saisandeeep74@gmail.com) for all devices.',
+                'success'
+            );
         }
     }
 
@@ -1900,7 +1933,11 @@ document.addEventListener('DOMContentLoaded', () => {
             onConfirm: () => {
                 window.UseasStore.deleteCourse(courseId);
                 renderAdminDashboard();
-                showToast('Course deleted.', 'danger');
+                notifyCloudSyncStatus(
+                    'Course deleted across all devices.',
+                    'Course deleted locally (connect Google Admin to delete from Cloud).',
+                    'danger'
+                );
             }
         });
     }
@@ -2343,7 +2380,11 @@ document.addEventListener('DOMContentLoaded', () => {
         let msg = `Added ${result.addedCount} video lesson${result.addedCount > 1 ? 's' : ''}!`;
         if (result.skippedCount > 0) msg += ` (${result.skippedCount} invalid skipped)`;
         if (result.storageWarning) msg += ' Note: Browser localStorage limit reached; reload may truncate oversized lists.';
-        showToast(msg, result.storageWarning ? 'warning' : 'success');
+        notifyCloudSyncStatus(
+            `${msg} Synced live to all devices.`,
+            `${msg} (Connect Google Admin to sync to all devices.)`,
+            result.storageWarning ? 'warning' : 'success'
+        );
     }
 
     function renderLessonsTable(course) {
@@ -2514,7 +2555,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.UseasStore.deleteLesson(activeManagingCourseId, lessonId);
                 const updatedCourse = window.UseasStore.getCourseById(activeManagingCourseId);
                 renderLessonsTable(updatedCourse);
-                showToast('Lesson step removed.', 'danger');
+                notifyCloudSyncStatus(
+                    'Lesson step removed across all devices.',
+                    'Lesson step removed locally (connect Google Admin for all devices).',
+                    'danger'
+                );
                 return;
             }
         });
@@ -2594,7 +2639,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const updatedCourse = window.UseasStore.getCourseById(activeManagingCourseId);
         renderLessonsTable(updatedCourse);
-        showToast(isEditing ? 'Lesson step updated!' : 'New lesson step saved to course!', 'success');
+        notifyCloudSyncStatus(
+            isEditing ? 'Lesson step updated live across all devices!' : 'New lesson step saved live across all devices!',
+            isEditing ? 'Lesson updated locally (connect Google Admin for all devices).' : 'Lesson saved locally (connect Google Admin for all devices).',
+            'success'
+        );
     }
 
     function handleVideoPreview() {
@@ -2641,6 +2690,31 @@ document.addEventListener('DOMContentLoaded', () => {
             if (previewLabel) previewLabel.innerHTML = '<i class="fa-solid fa-eye"></i> YouTube Privacy-Enhanced Preview:';
         }
         videoPreviewWrap.style.display = 'block';
+    }
+
+    function notifyCloudSyncStatus(cloudMessage, localOnlyMessage, baseType = 'success') {
+        if (!window.UseasStore || typeof window.UseasStore.isAdminCloudConnected !== 'function') {
+            showToast(localOnlyMessage, baseType);
+            return;
+        }
+        if (!window.UseasStore.isAdminCloudConnected()) {
+            showToast(localOnlyMessage, baseType === 'danger' ? 'danger' : 'warning');
+            return;
+        }
+        if (typeof window.UseasStore.waitForLastCloudSync === 'function') {
+            window.UseasStore.waitForLastCloudSync().then((res) => {
+                if (res && res.ok) {
+                    showToast(cloudMessage, baseType);
+                } else {
+                    const errDetail = res && res.error ? ` (${res.error})` : '';
+                    showToast(`Saved locally, but cloud sync failed${errDetail}. Click "Sync All Now" to retry.`, 'warning');
+                }
+            }).catch(() => {
+                showToast('Saved locally; cloud sync check failed.', 'warning');
+            });
+        } else {
+            showToast(cloudMessage, baseType);
+        }
     }
 
     function showToast(message, type = 'info') {

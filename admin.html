@@ -21,9 +21,20 @@
                 <i class="fa-solid fa-user-shield"></i>
             </div>
             <h2 class="auth-title" style="font-size: 1.6rem;">Admin Portal Access</h2>
-            <p class="auth-subtitle" style="margin-bottom: 1.5rem;">Sign in with administrator credentials to manage courses and students.</p>
+            <p class="auth-subtitle" style="margin-bottom: 1.25rem;">Sign in with your authorized Admin Google account (<strong>saisandeeep74@gmail.com</strong>) so every course, lesson &amp; setting syncs in real time across all devices.</p>
 
             <div id="adminLoginError" class="auth-error-box" style="display: none; text-align: left;"></div>
+
+            <button type="button" id="adminGoogleLoginBtn" class="btn btn-primary" style="width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 0.65rem; font-weight: 800; padding: 0.82rem 1rem;">
+                <i class="fa-brands fa-google"></i>
+                <span>Sign in with Google (Live Global Sync)</span>
+            </button>
+
+            <div style="display: flex; align-items: center; gap: 0.75rem; margin: 1.15rem 0 0.9rem; color: var(--text-dim); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.4px;">
+                <span style="flex: 1; height: 1px; background: #e2e8f0;"></span>
+                <span>OR LOCAL DEVICE UNLOCK</span>
+                <span style="flex: 1; height: 1px; background: #e2e8f0;"></span>
+            </div>
 
             <form id="adminLoginForm" class="auth-form" style="text-align: left;" novalidate>
                 <div class="form-group">
@@ -45,21 +56,10 @@
                     </div>
                 </div>
 
-                <button type="submit" id="adminLoginSubmitBtn" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">
-                    <i class="fa-solid fa-right-to-bracket"></i> Unlock Admin Console
+                <button type="submit" id="adminLoginSubmitBtn" class="btn btn-secondary" style="width: 100%; margin-top: 0.5rem;">
+                    <i class="fa-solid fa-right-to-bracket"></i> Unlock Local Console Only
                 </button>
             </form>
-
-            <div style="display: flex; align-items: center; gap: 0.75rem; margin: 1.15rem 0 0.9rem; color: var(--text-dim); font-size: 0.75rem; font-weight: 700;">
-                <span style="flex: 1; height: 1px; background: #e2e8f0;"></span>
-                <span>OR GLOBAL CLOUD SYNC</span>
-                <span style="flex: 1; height: 1px; background: #e2e8f0;"></span>
-            </div>
-
-            <button type="button" id="adminGoogleLoginBtn" class="btn btn-secondary" style="width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a; font-weight: 700;">
-                <i class="fa-brands fa-google" style="color: #4285F4;"></i>
-                <span>Sign in with Google (Admin Sync)</span>
-            </button>
 
             <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #f1f5f9;">
                 <a href="index.html" style="font-size: 0.85rem; font-weight: 700; color: var(--text-muted);">
@@ -129,7 +129,7 @@
                 </div>
                 <div>
                     <div id="adminCloudStatusTitle" style="font-weight: 800; font-size: 0.92rem; color: #92400e;">Local Admin Mode — Connect Google Admin Sync for All Devices</div>
-                    <div id="adminCloudStatusDesc" style="font-size: 0.8rem; color: #78350f;">Connect Google Admin Sync (saisandeep6781@gmail.com) so new courses, thumbnails, and edits appear live across every device and browser.</div>
+                    <div id="adminCloudStatusDesc" style="font-size: 0.8rem; color: #78350f;">Connect Google Admin Sync (saisandeeep74@gmail.com) so new courses, thumbnails, and edits appear live across every device and browser.</div>
                 </div>
             </div>
             <button type="button" id="bannerCloudSyncBtn" class="btn btn-primary btn-sm" style="white-space: nowrap;">
@@ -839,6 +839,7 @@
     <div id="toastContainer" class="toast-container"></div>
 
     <!-- Scripts -->
+    <script src="sync-utils.js"></script>
     <script type="module" src="firebase-config.js"></script>
     <script src="store.js"></script>
     <script src="admin.js"></script>

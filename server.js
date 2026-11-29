@@ -190,12 +190,15 @@ app.post('/api/courses', (req, res) => {
   return res.json({ success: true, course: updatedCourse });
 });
 
-// Initialize or merge courses from client
+// Initialize, merge, or authoritatively replace courses from client
 app.put('/api/courses/sync', (req, res) => {
   const incoming = Array.isArray(req.body && req.body.courses) ? req.body.courses : [];
+  const replaceAuthoritative = Boolean(req.body && req.body.replace === true);
   const deletedSet = new Set(storeState.deletedCourseIds);
 
-  if (storeState.courses === null) {
+  if (replaceAuthoritative) {
+    storeState.courses = incoming.filter(c => c && typeof c === 'object' && c.id && !deletedSet.has(c.id));
+  } else if (storeState.courses === null) {
     storeState.courses = incoming.filter(c => c && typeof c === 'object' && c.id && !deletedSet.has(c.id));
   } else {
     const mergedMap = new Map();

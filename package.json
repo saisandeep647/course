@@ -7,7 +7,7 @@
     "dev": "node server.js",
     "start": "node server.js",
     "build": "node -e \"console.log('Static site build verified')\"",
-    "lint": "node --check server.js && node --check store.js && node --check app.js && node --check admin.js && node --check exam.js"
+    "lint": "node --check sync-utils.js && node --check firebase-config.js && node --check server.js && node --check store.js && node --check app.js && node --check admin.js && node --check exam.js"
   },
   "dependencies": {
     "express": "^4.21.2"
